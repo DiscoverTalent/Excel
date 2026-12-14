@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supply Chain Control Tower — Executive Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy-dark: #0f172a;
+      --navy-med: #1e293b;
+      --navy-slate: #334155;
+      --teal: #0d9488;
+      --teal-dark: #115e59;
+      --teal-soft: #ccfbf1;
+      --bg-canvas: #f1f5f9;
+      --card-bg: #ffffff;
+      --border: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --red-bg: #fee2e2;
+      --red-text: #b91c1c;
+      --amber-bg: #fef3c7;
+      --amber-text: #b45309;
+      --green-bg: #dcfce7;
+      --green-text: #15803d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      line-height: 1.4;
+      padding-bottom: 36px;
+    }
+    /* Top Header */
+    .header {
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy-med) 100%);
+      color: #fff;
+      padding: 20px 28px 16px;
+      border-bottom: 3px solid var(--teal);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }
+    .header p {
+      color: #99f6e4;
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+    .reset-btn {
+      background: var(--teal);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .reset-btn:hover { background: var(--teal-dark); }
+
+    /* Slicer Bar */
+    .slicer-bar {
+      background: var(--navy-med);
+      padding: 12px 28px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+    }
+    .slicer-group label {
+      display: block;
+      color: #cbd5e1;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .slicer-group select {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1.5px solid var(--teal);
+      background: #fff;
+      color: var(--navy-dark);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 18px 24px 0;
+    }
+
+    /* Row 1: 8 KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--teal);
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.06);
+    }
+    .kpi-card.alert-red { border-top-color: var(--red-text); }
+    .kpi-card.alert-amber { border-top-color: var(--amber-text); }
+    .kpi-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--navy-dark);
+      margin: 4px 0 2px;
+    }
+    .kpi-card.alert-red .kpi-value { color: var(--red-text); }
+    .kpi-card.alert-amber .kpi-value { color: var(--amber-text); }
+    .kpi-card.teal-val .kpi-value { color: var(--teal-dark); }
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--teal-dark);
+      font-style: italic;
+    }
+
+    /* Dashboard Grid Rows */
+    .row-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1100px) {
+      .row-2col { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(15,23,42,0.06);
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      background: var(--navy-med);
+      color: #fff;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel-header span.badge {
+      background: var(--teal);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+    }
+    .panel-body {
+      padding: 14px 16px;
+      flex: 1;
+    }
+    .chart-box {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+
+    /* Executive Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th {
+      background: var(--teal);
+      color: #fff;
+      font-weight: 700;
+      text-align: left;
+      padding: 7px 10px;
+      white-space: nowrap;
+    }
+    th.num, td.num { text-align: right; }
+    th.ctr, td.ctr { text-align: center; }
+    td {
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #f0fdfa; }
+    tfoot td {
+      background: #e2e8f0;
+      font-weight: 700;
+      border-top: 2px solid var(--navy-med);
+    }
+
+    /* Conditional Status Pills */
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+    .pill-red { background: var(--red-bg); color: var(--red-text); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber-text); }
+    .pill-green { background: var(--green-bg); color: var(--green-text); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BANNER -->
+  <header class="header">
+    <div>
+      <h1>SUPPLY CHAIN CONTROL TOWER</h1>
+      <p>Inventory &nbsp;|&nbsp; Supplier &nbsp;|&nbsp; Shipment &nbsp;|&nbsp; Warehouse Analytics &nbsp;•&nbsp; Relational Data Model (4 Connected Tables)</p>
+    </div>
+    <button class="reset-btn" onclick="resetFilters()">Reset All Slicers</button>
+  </header>
+
+  <!-- INTERACTIVE SLICERS -->
+  <section class="slicer-bar">
+    <div class="slicer-group">
+      <label for="fWarehouse">Warehouse Name</label>
+      <select id="fWarehouse" onchange="updateDashboard()"><option value="All">All Warehouses</option></select>
+    </div>
+    <div class="slicer-group">
+      <label for="fRegion">Region</label>
+      <select id="fRegion" onchange="updateDashboard()"><option value="All">All Regions</option></select>
+    </div>
+    <div class="slicer-group">
+      <label for="fCategory">Product Category</label>
+      <select id="fCategory" onchange="updateDashboard()"><option value="All">All Categories</option></select>
+    </div>
+    <div class="slicer-group">
+      <label for="fSupplier">Supplier Name</label>
+      <select id="fSupplier" onchange="updateDashboard()"><option value="All">All Suppliers</option></select>
+    </div>
+    <div class="slicer-group">
+      <label for="fStatus">Shipment Status</label>
+      <select id="fStatus" onchange="updateDashboard()"><option value="All">All Statuses</option></select>
+    </div>
+    <div class="slicer-group">
+      <label for="fMonth">Order Date / Month</label>
+      <select id="fMonth" onchange="updateDashboard()"><option value="All">All Months</option></select>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- ROW 1: 8 EXECUTIVE KPI CARDS -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-title">Total Inventory Value</div>
+        <div class="kpi-value" id="kpiInvVal">₹0</div>
+        <div class="kpi-sub">SUM(On_Hand × Unit_Cost)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Total Unique SKUs</div>
+        <div class="kpi-value" id="kpiUniqueSkus">0</div>
+        <div class="kpi-sub">Active Catalog SKUs</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Total Units Available</div>
+        <div class="kpi-value" id="kpiUnitsAvail">0</div>
+        <div class="kpi-sub">Physical On-Hand Qty</div>
+      </div>
+      <div class="kpi-card alert-red">
+        <div class="kpi-title">Stockout SKU Count</div>
+        <div class="kpi-value" id="kpiStockout">0</div>
+        <div class="kpi-sub">On-Hand Qty = 0 (Red)</div>
+      </div>
+      <div class="kpi-card alert-amber">
+        <div class="kpi-title">Low Stock SKU Count</div>
+        <div class="kpi-value" id="kpiLowStock">0</div>
+        <div class="kpi-sub">On-Hand ≤ Reorder Pt</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Total Shipments</div>
+        <div class="kpi-value" id="kpiShipments">0</div>
+        <div class="kpi-sub">Delivered & Delayed Orders</div>
+      </div>
+      <div class="kpi-card teal-val">
+        <div class="kpi-title">On-Time Delivery %</div>
+        <div class="kpi-value" id="kpiOtd">0.0%</div>
+        <div class="kpi-sub">On-Time / Delivered Only</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Total Freight Cost</div>
+        <div class="kpi-value" id="kpiFreight">₹0</div>
+        <div class="kpi-sub">Total Logistics Spend</div>
+      </div>
+    </section>
+
+    <!-- ROW 2: INVENTORY VALUE BY CATEGORY | STOCK STATUS BY WAREHOUSE -->
+    <section class="row-2col">
+      <div class="panel">
+        <div class="panel-header">
+          <span>SECTION 2A: INVENTORY VALUE BY CATEGORY</span>
+          <span class="badge">Inventory Table</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-box"><canvas id="chartCategory"></canvas></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span>SECTION 2B: STOCK STATUS BY WAREHOUSE</span>
+          <span class="badge">Inventory + Warehouse</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-box"><canvas id="chartWhStock"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 3: SUPPLIER DELIVERY PERFORMANCE | MONTHLY SHIPMENT TRENDS -->
+    <section class="row-2col">
+      <div class="panel">
+        <div class="panel-header">
+          <span>SECTION 3: SUPPLIER DELIVERY PERFORMANCE & RANKING</span>
+          <span class="badge">Suppliers + Shipments</span>
+        </div>
+        <div class="panel-body table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier Name</th>
+                <th class="num">Shipments</th>
+                <th class="num">Delivered</th>
+                <th class="num">Delayed</th>
+                <th class="ctr">OTD %</th>
+                <th class="num">Target</th>
+                <th class="num">Act. Lead</th>
+                <th class="ctr">Rank</th>
+              </tr>
+            </thead>
+            <tbody id="tblSuppliers"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span>SECTION 4A: MONTHLY SHIPMENT TRENDS (DELIVERED VS DELAYED)</span>
+          <span class="badge">Shipments Table</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-box"><canvas id="chartMonthlyShip"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 4: WAREHOUSE PERFORMANCE | FREIGHT COST ANALYSIS -->
+    <section class="row-2col">
+      <div class="panel">
+        <div class="panel-header">
+          <span>SECTION 5: WAREHOUSE & REGIONAL PERFORMANCE</span>
+          <span class="badge">Warehouse + Inv + Ship</span>
+        </div>
+        <div class="panel-body table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Warehouse</th>
+                <th>Region</th>
+                <th class="num">Inv. Value</th>
+                <th class="num">Avail. Stock</th>
+                <th class="num">Shipments</th>
+                <th class="num">Qty Shipped</th>
+                <th class="num">Freight Cost</th>
+                <th class="ctr">OTD %</th>
+              </tr>
+            </thead>
+            <tbody id="tblWarehouses"></tbody>
+            <tfoot id="tfootWarehouses"></tfoot>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span>SECTION 4B: MONTHLY FREIGHT COST TREND (₹)</span>
+          <span class="badge">Logistics Spend</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-box"><canvas id="chartFreight"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM: DETAILED SKU REORDER ALERT TABLE -->
+    <section class="panel">
+      <div class="panel-header">
+        <span>DETAILED SKU INVENTORY & REORDER ALERT REPORT (SORTED BY REORDER GAP & DOH)</span>
+        <span class="badge" id="skuTableCount">60 SKUs</span>
+      </div>
+      <div class="panel-body table-wrap" style="max-height: 440px; overflow-y: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Product Name</th>
+              <th>Category</th>
+              <th>Warehouse</th>
+              <th>Region</th>
+              <th>Supplier</th>
+              <th class="num">On-Hand</th>
+              <th class="num">Reorder Pt</th>
+              <th class="num">Net Gap</th>
+              <th class="num">Daily Demand</th>
+              <th class="num">DOH (Days)</th>
+              <th class="num">Inv. Value</th>
+              <th class="ctr">Stock Status</th>
+            </tr>
+          </thead>
+          <tbody id="tblSkuAlerts"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+<script>
+// Exact 4 Relational Tables from Excel Data Model
+const RAW_INVENTORY = [{"SKU": "SKU0001", "Product_Name": "Pro Valve 01", "Category": "Packaging", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "On_Hand_Qty": 142, "Reorder_Point": 106, "Unit_Cost": 3059.7, "Avg_Daily_Demand": 31.4, "Last_Stock_Date": "2026-11-20", "Inventory_Value": 434477.4, "Stock_Status": "healthy"}, {"SKU": "SKU0002", "Product_Name": "Pro Sensor 02", "Category": "Electronics", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "On_Hand_Qty": 238, "Reorder_Point": 209, "Unit_Cost": 2726.99, "Avg_Daily_Demand": 20.5, "Last_Stock_Date": "2026-09-23", "Inventory_Value": 649023.62, "Stock_Status": "healthy"}, {"SKU": "SKU0003", "Product_Name": "Eco Scanner 03", "Category": "Office Supplies", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "On_Hand_Qty": 828, "Reorder_Point": 81, "Unit_Cost": 3425.49, "Avg_Daily_Demand": 7.3, "Last_Stock_Date": "2026-10-08", "Inventory_Value": 2836305.72, "Stock_Status": "healthy"}, {"SKU": "SKU0004", "Product_Name": "Ultra Bearing 04", "Category": "Packaging", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "On_Hand_Qty": 104, "Reorder_Point": 103, "Unit_Cost": 1737.58, "Avg_Daily_Demand": 13.8, "Last_Stock_Date": "2026-10-18", "Inventory_Value": 180708.32, "Stock_Status": "healthy"}, {"SKU": "SKU0005", "Product_Name": "Pro Scanner 05", "Category": "Office Supplies", "Supplier_ID": "SUP005", "Warehouse_ID": "WH01", "On_Hand_Qty": 944, "Reorder_Point": 176, "Unit_Cost": 396.05, "Avg_Daily_Demand": 11.7, "Last_Stock_Date": "2026-10-16", "Inventory_Value": 373871.2, "Stock_Status": "healthy"}, {"SKU": "SKU0006", "Product_Name": "Pro Sensor 06", "Category": "Packaging", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "On_Hand_Qty": 81, "Reorder_Point": 139, "Unit_Cost": 3905.18, "Avg_Daily_Demand": 14.5, "Last_Stock_Date": "2026-10-04", "Inventory_Value": 316319.58, "Stock_Status": "low stock"}, {"SKU": "SKU0007", "Product_Name": "Eco Label 07", "Category": "Automotive", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "On_Hand_Qty": 686, "Reorder_Point": 148, "Unit_Cost": 3171.61, "Avg_Daily_Demand": 24.6, "Last_Stock_Date": "2026-11-22", "Inventory_Value": 2175724.46, "Stock_Status": "healthy"}, {"SKU": "SKU0008", "Product_Name": "Smart Cable 08", "Category": "Packaging", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "On_Hand_Qty": 388, "Reorder_Point": 149, "Unit_Cost": 4453.33, "Avg_Daily_Demand": 23.1, "Last_Stock_Date": "2026-11-03", "Inventory_Value": 1727892.04, "Stock_Status": "healthy"}, {"SKU": "SKU0009", "Product_Name": "Pro Cable 09", "Category": "Electronics", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "On_Hand_Qty": 410, "Reorder_Point": 148, "Unit_Cost": 339.87, "Avg_Daily_Demand": 32.1, "Last_Stock_Date": "2026-10-22", "Inventory_Value": 139346.7, "Stock_Status": "healthy"}, {"SKU": "SKU0010", "Product_Name": "Flex Motor 10", "Category": "Industrial", "Supplier_ID": "SUP004", "Warehouse_ID": "WH02", "On_Hand_Qty": 271, "Reorder_Point": 115, "Unit_Cost": 1143.73, "Avg_Daily_Demand": 20.5, "Last_Stock_Date": "2026-10-29", "Inventory_Value": 309950.83, "Stock_Status": "healthy"}, {"SKU": "SKU0011", "Product_Name": "Smart Motor 11", "Category": "Automotive", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "On_Hand_Qty": 141, "Reorder_Point": 210, "Unit_Cost": 2243.61, "Avg_Daily_Demand": 26.9, "Last_Stock_Date": "2026-11-17", "Inventory_Value": 316349.01, "Stock_Status": "low stock"}, {"SKU": "SKU0012", "Product_Name": "Eco Motor 12", "Category": "Office Supplies", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "On_Hand_Qty": 394, "Reorder_Point": 177, "Unit_Cost": 2699.68, "Avg_Daily_Demand": 17.4, "Last_Stock_Date": "2026-10-30", "Inventory_Value": 1063673.92, "Stock_Status": "healthy"}, {"SKU": "SKU0013", "Product_Name": "Pro Valve 13", "Category": "Automotive", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "On_Hand_Qty": 300, "Reorder_Point": 191, "Unit_Cost": 749.59, "Avg_Daily_Demand": 2.1, "Last_Stock_Date": "2026-10-29", "Inventory_Value": 224877.0, "Stock_Status": "healthy"}, {"SKU": "SKU0014", "Product_Name": "Smart Carton 14", "Category": "Automotive", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "On_Hand_Qty": 623, "Reorder_Point": 130, "Unit_Cost": 725.9, "Avg_Daily_Demand": 27.2, "Last_Stock_Date": "2026-09-23", "Inventory_Value": 452235.7, "Stock_Status": "healthy"}, {"SKU": "SKU0015", "Product_Name": "Smart Label 15", "Category": "Industrial", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "On_Hand_Qty": 114, "Reorder_Point": 172, "Unit_Cost": 3959.71, "Avg_Daily_Demand": 29.4, "Last_Stock_Date": "2026-01-01", "Inventory_Value": 451406.94, "Stock_Status": "low stock"}, {"SKU": "SKU0016", "Product_Name": "Pro Cable 16", "Category": "Office Supplies", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "On_Hand_Qty": 87, "Reorder_Point": 204, "Unit_Cost": 3680.38, "Avg_Daily_Demand": 34.3, "Last_Stock_Date": "2026-09-24", "Inventory_Value": 320193.06, "Stock_Status": "low stock"}, {"SKU": "SKU0017", "Product_Name": "Eco Scanner 17", "Category": "Office Supplies", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "On_Hand_Qty": 271, "Reorder_Point": 215, "Unit_Cost": 3931.69, "Avg_Daily_Demand": 16.0, "Last_Stock_Date": "2026-11-04", "Inventory_Value": 1065487.99, "Stock_Status": "healthy"}, {"SKU": "SKU0018", "Product_Name": "Ultra Motor 18", "Category": "Automotive", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "On_Hand_Qty": 921, "Reorder_Point": 212, "Unit_Cost": 2056.37, "Avg_Daily_Demand": 10.2, "Last_Stock_Date": "2026-11-23", "Inventory_Value": 1893916.77, "Stock_Status": "healthy"}, {"SKU": "SKU0019", "Product_Name": "Pro Cable 19", "Category": "Office Supplies", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "On_Hand_Qty": 7, "Reorder_Point": 98, "Unit_Cost": 3198.43, "Avg_Daily_Demand": 3.9, "Last_Stock_Date": "2026-11-23", "Inventory_Value": 22389.01, "Stock_Status": "low stock"}, {"SKU": "SKU0020", "Product_Name": "Ultra Carton 20", "Category": "Office Supplies", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "On_Hand_Qty": 285, "Reorder_Point": 251, "Unit_Cost": 2207.52, "Avg_Daily_Demand": 19.8, "Last_Stock_Date": "2026-10-02", "Inventory_Value": 629143.2, "Stock_Status": "healthy"}, {"SKU": "SKU0021", "Product_Name": "Flex Motor 21", "Category": "Packaging", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "On_Hand_Qty": 99, "Reorder_Point": 248, "Unit_Cost": 1965.33, "Avg_Daily_Demand": 16.0, "Last_Stock_Date": "2026-01-01", "Inventory_Value": 194567.67, "Stock_Status": "low stock"}, {"SKU": "SKU0022", "Product_Name": "Pro Sensor 22", "Category": "Industrial", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "On_Hand_Qty": 819, "Reorder_Point": 107, "Unit_Cost": 1152.76, "Avg_Daily_Demand": 8.3, "Last_Stock_Date": "2026-01-01", "Inventory_Value": 944110.44, "Stock_Status": "healthy"}, {"SKU": "SKU0023", "Product_Name": "Flex Bearing 23", "Category": "Automotive", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "On_Hand_Qty": 255, "Reorder_Point": 99, "Unit_Cost": 2019.15, "Avg_Daily_Demand": 30.4, "Last_Stock_Date": "2026-09-22", "Inventory_Value": 514883.25, "Stock_Status": "healthy"}, {"SKU": "SKU0024", "Product_Name": "Pro Sensor 24", "Category": "Electronics", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "On_Hand_Qty": 170, "Reorder_Point": 184, "Unit_Cost": 2208.53, "Avg_Daily_Demand": 9.1, "Last_Stock_Date": "2026-10-11", "Inventory_Value": 375450.1, "Stock_Status": "low stock"}, {"SKU": "SKU0025", "Product_Name": "Eco Motor 25", "Category": "Electronics", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "On_Hand_Qty": 271, "Reorder_Point": 196, "Unit_Cost": 1315.79, "Avg_Daily_Demand": 25.0, "Last_Stock_Date": "2026-09-30", "Inventory_Value": 356579.09, "Stock_Status": "healthy"}, {"SKU": "SKU0026", "Product_Name": "Eco Valve 26", "Category": "Packaging", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "On_Hand_Qty": 593, "Reorder_Point": 218, "Unit_Cost": 316.57, "Avg_Daily_Demand": 12.3, "Last_Stock_Date": "2026-11-25", "Inventory_Value": 187726.01, "Stock_Status": "healthy"}, {"SKU": "SKU0027", "Product_Name": "Smart Bearing 27", "Category": "Electronics", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "On_Hand_Qty": 82, "Reorder_Point": 127, "Unit_Cost": 350.26, "Avg_Daily_Demand": 4.2, "Last_Stock_Date": "2026-11-01", "Inventory_Value": 28721.32, "Stock_Status": "low stock"}, {"SKU": "SKU0028", "Product_Name": "Pro Cable 28", "Category": "Office Supplies", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "On_Hand_Qty": 40, "Reorder_Point": 238, "Unit_Cost": 410.24, "Avg_Daily_Demand": 23.7, "Last_Stock_Date": "2026-09-26", "Inventory_Value": 16409.6, "Stock_Status": "low stock"}, {"SKU": "SKU0029", "Product_Name": "Ultra Cable 29", "Category": "Automotive", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "On_Hand_Qty": 271, "Reorder_Point": 181, "Unit_Cost": 628.06, "Avg_Daily_Demand": 23.3, "Last_Stock_Date": "2026-10-04", "Inventory_Value": 170204.26, "Stock_Status": "healthy"}, {"SKU": "SKU0030", "Product_Name": "Pro Sensor 30", "Category": "Industrial", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "On_Hand_Qty": 576, "Reorder_Point": 105, "Unit_Cost": 371.38, "Avg_Daily_Demand": 9.0, "Last_Stock_Date": "2026-10-29", "Inventory_Value": 213914.88, "Stock_Status": "healthy"}, {"SKU": "SKU0031", "Product_Name": "Ultra Carton 31", "Category": "Packaging", "Supplier_ID": "SUP003", "Warehouse_ID": "WH03", "On_Hand_Qty": 291, "Reorder_Point": 120, "Unit_Cost": 1997.11, "Avg_Daily_Demand": 19.9, "Last_Stock_Date": "2026-10-24", "Inventory_Value": 581159.01, "Stock_Status": "healthy"}, {"SKU": "SKU0032", "Product_Name": "Smart Valve 32", "Category": "Electronics", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "On_Hand_Qty": 270, "Reorder_Point": 109, "Unit_Cost": 4008.67, "Avg_Daily_Demand": 26.5, "Last_Stock_Date": "2026-11-12", "Inventory_Value": 1082340.9, "Stock_Status": "healthy"}, {"SKU": "SKU0033", "Product_Name": "Ultra Cable 33", "Category": "Automotive", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "On_Hand_Qty": 703, "Reorder_Point": 242, "Unit_Cost": 3844.73, "Avg_Daily_Demand": 18.7, "Last_Stock_Date": "2026-01-01", "Inventory_Value": 2702845.19, "Stock_Status": "healthy"}, {"SKU": "SKU0034", "Product_Name": "Pro Motor 34", "Category": "Automotive", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "On_Hand_Qty": 3, "Reorder_Point": 165, "Unit_Cost": 3480.34, "Avg_Daily_Demand": 23.0, "Last_Stock_Date": "2026-10-29", "Inventory_Value": 10441.02, "Stock_Status": "low stock"}, {"SKU": "SKU0035", "Product_Name": "Flex Motor 35", "Category": "Office Supplies", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "On_Hand_Qty": 114, "Reorder_Point": 99, "Unit_Cost": 4255.2, "Avg_Daily_Demand": 24.8, "Last_Stock_Date": "2026-11-12", "Inventory_Value": 485092.8, "Stock_Status": "healthy"}, {"SKU": "SKU0036", "Product_Name": "Ultra Bearing 36", "Category": "Industrial", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "On_Hand_Qty": 42, "Reorder_Point": 158, "Unit_Cost": 1669.52, "Avg_Daily_Demand": 32.8, "Last_Stock_Date": "2026-11-26", "Inventory_Value": 70119.84, "Stock_Status": "low stock"}, {"SKU": "SKU0037", "Product_Name": "Eco Cable 37", "Category": "Electronics", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "On_Hand_Qty": 798, "Reorder_Point": 223, "Unit_Cost": 3983.82, "Avg_Daily_Demand": 15.4, "Last_Stock_Date": "2026-11-12", "Inventory_Value": 3179088.36, "Stock_Status": "healthy"}, {"SKU": "SKU0038", "Product_Name": "Eco Bearing 38", "Category": "Industrial", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "On_Hand_Qty": 183, "Reorder_Point": 165, "Unit_Cost": 3530.53, "Avg_Daily_Demand": 15.6, "Last_Stock_Date": "2026-10-31", "Inventory_Value": 646086.99, "Stock_Status": "healthy"}, {"SKU": "SKU0039", "Product_Name": "Eco Carton 39", "Category": "Industrial", "Supplier_ID": "SUP005", "Warehouse_ID": "WH01", "On_Hand_Qty": 879, "Reorder_Point": 200, "Unit_Cost": 1035.94, "Avg_Daily_Demand": 28.9, "Last_Stock_Date": "2026-10-04", "Inventory_Value": 910591.26, "Stock_Status": "healthy"}, {"SKU": "SKU0040", "Product_Name": "Ultra Cable 40", "Category": "Packaging", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "On_Hand_Qty": 675, "Reorder_Point": 129, "Unit_Cost": 1820.17, "Avg_Daily_Demand": 11.2, "Last_Stock_Date": "2026-11-23", "Inventory_Value": 1228614.75, "Stock_Status": "healthy"}, {"SKU": "SKU0041", "Product_Name": "Ultra Motor 41", "Category": "Office Supplies", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "On_Hand_Qty": 28, "Reorder_Point": 109, "Unit_Cost": 3952.21, "Avg_Daily_Demand": 10.6, "Last_Stock_Date": "2026-10-29", "Inventory_Value": 110661.88, "Stock_Status": "low stock"}, {"SKU": "SKU0042", "Product_Name": "Pro Motor 42", "Category": "Automotive", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "On_Hand_Qty": 446, "Reorder_Point": 235, "Unit_Cost": 4429.77, "Avg_Daily_Demand": 5.8, "Last_Stock_Date": "2026-11-07", "Inventory_Value": 1975677.42, "Stock_Status": "healthy"}, {"SKU": "SKU0043", "Product_Name": "Pro Motor 43", "Category": "Electronics", "Supplier_ID": "SUP005", "Warehouse_ID": "WH05", "On_Hand_Qty": 947, "Reorder_Point": 217, "Unit_Cost": 3104.95, "Avg_Daily_Demand": 33.0, "Last_Stock_Date": "2026-11-06", "Inventory_Value": 2940387.65, "Stock_Status": "healthy"}, {"SKU": "SKU0044", "Product_Name": "Flex Carton 44", "Category": "Automotive", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "On_Hand_Qty": 321, "Reorder_Point": 249, "Unit_Cost": 3822.91, "Avg_Daily_Demand": 25.8, "Last_Stock_Date": "2026-10-24", "Inventory_Value": 1227154.11, "Stock_Status": "healthy"}, {"SKU": "SKU0045", "Product_Name": "Flex Label 45", "Category": "Industrial", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "On_Hand_Qty": 567, "Reorder_Point": 112, "Unit_Cost": 899.65, "Avg_Daily_Demand": 23.9, "Last_Stock_Date": "2026-10-14", "Inventory_Value": 510101.55, "Stock_Status": "healthy"}, {"SKU": "SKU0046", "Product_Name": "Smart Valve 46", "Category": "Industrial", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "On_Hand_Qty": 853, "Reorder_Point": 80, "Unit_Cost": 1398.76, "Avg_Daily_Demand": 8.9, "Last_Stock_Date": "2026-10-21", "Inventory_Value": 1193142.28, "Stock_Status": "healthy"}, {"SKU": "SKU0047", "Product_Name": "Flex Scanner 47", "Category": "Packaging", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "On_Hand_Qty": 484, "Reorder_Point": 123, "Unit_Cost": 2980.18, "Avg_Daily_Demand": 11.4, "Last_Stock_Date": "2026-10-20", "Inventory_Value": 1442407.12, "Stock_Status": "healthy"}, {"SKU": "SKU0048", "Product_Name": "Eco Valve 48", "Category": "Packaging", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "On_Hand_Qty": 150, "Reorder_Point": 86, "Unit_Cost": 250.88, "Avg_Daily_Demand": 34.5, "Last_Stock_Date": "2026-01-01", "Inventory_Value": 37632.0, "Stock_Status": "healthy"}, {"SKU": "SKU0049", "Product_Name": "Flex Cable 49", "Category": "Industrial", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "On_Hand_Qty": 409, "Reorder_Point": 142, "Unit_Cost": 702.43, "Avg_Daily_Demand": 24.7, "Last_Stock_Date": "2026-11-18", "Inventory_Value": 287293.87, "Stock_Status": "healthy"}, {"SKU": "SKU0050", "Product_Name": "Eco Bearing 50", "Category": "Office Supplies", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "On_Hand_Qty": 51, "Reorder_Point": 222, "Unit_Cost": 1155.18, "Avg_Daily_Demand": 30.0, "Last_Stock_Date": "2026-10-04", "Inventory_Value": 58914.18, "Stock_Status": "low stock"}, {"SKU": "SKU0051", "Product_Name": "Flex Label 51", "Category": "Industrial", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "On_Hand_Qty": 834, "Reorder_Point": 209, "Unit_Cost": 1946.13, "Avg_Daily_Demand": 31.9, "Last_Stock_Date": "2026-10-05", "Inventory_Value": 1623072.42, "Stock_Status": "healthy"}, {"SKU": "SKU0052", "Product_Name": "Flex Scanner 52", "Category": "Automotive", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "On_Hand_Qty": 860, "Reorder_Point": 243, "Unit_Cost": 1280.42, "Avg_Daily_Demand": 27.7, "Last_Stock_Date": "2026-09-30", "Inventory_Value": 1101161.2, "Stock_Status": "healthy"}, {"SKU": "SKU0053", "Product_Name": "Ultra Scanner 53", "Category": "Electronics", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "On_Hand_Qty": 240, "Reorder_Point": 149, "Unit_Cost": 1541.2, "Avg_Daily_Demand": 31.5, "Last_Stock_Date": "2026-11-21", "Inventory_Value": 369888.0, "Stock_Status": "healthy"}, {"SKU": "SKU0054", "Product_Name": "Eco Cable 54", "Category": "Industrial", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "On_Hand_Qty": 723, "Reorder_Point": 134, "Unit_Cost": 331.14, "Avg_Daily_Demand": 15.5, "Last_Stock_Date": "2026-09-23", "Inventory_Value": 239414.22, "Stock_Status": "healthy"}, {"SKU": "SKU0055", "Product_Name": "Flex Sensor 55", "Category": "Packaging", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "On_Hand_Qty": 398, "Reorder_Point": 229, "Unit_Cost": 4259.71, "Avg_Daily_Demand": 2.6, "Last_Stock_Date": "2026-10-14", "Inventory_Value": 1695364.58, "Stock_Status": "healthy"}, {"SKU": "SKU0056", "Product_Name": "Pro Label 56", "Category": "Automotive", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "On_Hand_Qty": 873, "Reorder_Point": 187, "Unit_Cost": 2442.77, "Avg_Daily_Demand": 26.2, "Last_Stock_Date": "2026-11-03", "Inventory_Value": 2132538.21, "Stock_Status": "healthy"}, {"SKU": "SKU0057", "Product_Name": "Eco Valve 57", "Category": "Industrial", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "On_Hand_Qty": 29, "Reorder_Point": 179, "Unit_Cost": 1542.46, "Avg_Daily_Demand": 24.4, "Last_Stock_Date": "2026-10-11", "Inventory_Value": 44731.34, "Stock_Status": "low stock"}, {"SKU": "SKU0058", "Product_Name": "Flex Bearing 58", "Category": "Office Supplies", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "On_Hand_Qty": 27, "Reorder_Point": 180, "Unit_Cost": 2681.88, "Avg_Daily_Demand": 23.9, "Last_Stock_Date": "2026-11-21", "Inventory_Value": 72410.76, "Stock_Status": "low stock"}, {"SKU": "SKU0059", "Product_Name": "Eco Scanner 59", "Category": "Packaging", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "On_Hand_Qty": 266, "Reorder_Point": 177, "Unit_Cost": 1503.36, "Avg_Daily_Demand": 17.0, "Last_Stock_Date": "2026-10-19", "Inventory_Value": 399893.76, "Stock_Status": "healthy"}, {"SKU": "SKU0060", "Product_Name": "Ultra Motor 60", "Category": "Automotive", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "On_Hand_Qty": 481, "Reorder_Point": 84, "Unit_Cost": 3381.9, "Avg_Daily_Demand": 3.7, "Last_Stock_Date": "2026-10-18", "Inventory_Value": 1626693.9, "Stock_Status": "healthy"}];
+const RAW_SUPPLIERS = [{"Supplier_ID": "SUP001", "Supplier_Name": "Apex Components", "Supplier_City": "Mumbai", "Country": "India", "Avg_Lead_Time_Days": 7, "Supplier_OTD_Target": 0.94}, {"Supplier_ID": "SUP002", "Supplier_Name": "NorthStar Logistics", "Supplier_City": "Pune", "Country": "India", "Avg_Lead_Time_Days": 12, "Supplier_OTD_Target": 0.89}, {"Supplier_ID": "SUP003", "Supplier_Name": "Global Parts Co", "Supplier_City": "Chennai", "Country": "India", "Avg_Lead_Time_Days": 18, "Supplier_OTD_Target": 0.91}, {"Supplier_ID": "SUP004", "Supplier_Name": "RapidSource Ltd", "Supplier_City": "Delhi", "Country": "India", "Avg_Lead_Time_Days": 5, "Supplier_OTD_Target": 0.97}, {"Supplier_ID": "SUP005", "Supplier_Name": "BlueWave Trading", "Supplier_City": "Bengaluru", "Country": "India", "Avg_Lead_Time_Days": 15, "Supplier_OTD_Target": 0.86}, {"Supplier_ID": "SUP006", "Supplier_Name": "Prime Industrial", "Supplier_City": "Hyderabad", "Country": "India", "Avg_Lead_Time_Days": 10, "Supplier_OTD_Target": 0.93}, {"Supplier_ID": "SUP007", "Supplier_Name": "Metro Wholesale", "Supplier_City": "Ahmedabad", "Country": "India", "Avg_Lead_Time_Days": 9, "Supplier_OTD_Target": 0.9}, {"Supplier_ID": "SUP008", "Supplier_Name": "Everest Supplies", "Supplier_City": "Kolkata", "Country": "India", "Avg_Lead_Time_Days": 21, "Supplier_OTD_Target": 0.84}];
+const RAW_SHIPMENTS = [{"Shipment_ID": "SHP00001", "Order_Date": "2026-10-10", "Promised_Delivery_Date": "2026-10-13", "Actual_Delivery_Date": "2026-10-10", "SKU": "SKU0037", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 24, "Freight_Cost": 3909.82, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00003", "Order_Date": "2026-12-10", "Promised_Delivery_Date": "2026-12-12", "Actual_Delivery_Date": "2026-12-13", "SKU": "SKU0028", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 170, "Freight_Cost": 2316.82, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00006", "Order_Date": "2026-09-12", "Promised_Delivery_Date": "2026-09-18", "Actual_Delivery_Date": "2026-09-22", "SKU": "SKU0049", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 176, "Freight_Cost": 2556.58, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00007", "Order_Date": "2026-09-04", "Promised_Delivery_Date": "2026-09-13", "Actual_Delivery_Date": "2026-09-14", "SKU": "SKU0032", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 92, "Freight_Cost": 1925.83, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00008", "Order_Date": "2026-11-16", "Promised_Delivery_Date": "2026-11-22", "Actual_Delivery_Date": "2026-11-29", "SKU": "SKU0034", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 189, "Freight_Cost": 2730.82, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00011", "Order_Date": "2026-12-05", "Promised_Delivery_Date": "2026-12-15", "Actual_Delivery_Date": "2026-12-16", "SKU": "SKU0045", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 69, "Freight_Cost": 1613.92, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00012", "Order_Date": "2026-12-02", "Promised_Delivery_Date": "2026-12-07", "Actual_Delivery_Date": "2026-12-08", "SKU": "SKU0048", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 194, "Freight_Cost": 3224.66, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00013", "Order_Date": "2026-12-02", "Promised_Delivery_Date": "2026-12-13", "Actual_Delivery_Date": "2026-12-20", "SKU": "SKU0019", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "Customer": "Oem Customer C", "Qty_Shipped": 63, "Freight_Cost": 2441.59, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00014", "Order_Date": "2026-10-09", "Promised_Delivery_Date": "2026-10-11", "Actual_Delivery_Date": "2026-10-18", "SKU": "SKU0018", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 79, "Freight_Cost": 4578.6, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00015", "Order_Date": "2026-09-17", "Promised_Delivery_Date": "2026-09-29", "Actual_Delivery_Date": "2026-10-03", "SKU": "SKU0056", "Supplier_ID": "SUP001", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 125, "Freight_Cost": 3189.84, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00016", "Order_Date": "2026-10-14", "Promised_Delivery_Date": "2026-10-18", "Actual_Delivery_Date": "2026-10-15", "SKU": "SKU0056", "Supplier_ID": "SUP008", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 107, "Freight_Cost": 3272.59, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00017", "Order_Date": "2026-11-13", "Promised_Delivery_Date": "2026-11-25", "Actual_Delivery_Date": "2026-11-22", "SKU": "SKU0010", "Supplier_ID": "SUP005", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 35, "Freight_Cost": 3693.76, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00018", "Order_Date": "2026-10-24", "Promised_Delivery_Date": "2026-11-04", "Actual_Delivery_Date": "2026-11-04", "SKU": "SKU0025", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 155, "Freight_Cost": 6436.7, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00019", "Order_Date": "2026-10-10", "Promised_Delivery_Date": "2026-10-21", "Actual_Delivery_Date": "2026-10-18", "SKU": "SKU0048", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 72, "Freight_Cost": 4343.72, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00020", "Order_Date": "2026-09-21", "Promised_Delivery_Date": "2026-09-26", "Actual_Delivery_Date": "2026-09-25", "SKU": "SKU0005", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 120, "Freight_Cost": 4527.51, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00021", "Order_Date": "2026-10-31", "Promised_Delivery_Date": "2026-11-06", "Actual_Delivery_Date": "2026-11-03", "SKU": "SKU0019", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 180, "Freight_Cost": 1632.24, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00023", "Order_Date": "2026-09-08", "Promised_Delivery_Date": "2026-09-12", "Actual_Delivery_Date": "2026-09-12", "SKU": "SKU0048", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 124, "Freight_Cost": 4523.11, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00024", "Order_Date": "2026-11-29", "Promised_Delivery_Date": "2026-12-07", "Actual_Delivery_Date": "2026-12-07", "SKU": "SKU0035", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 158, "Freight_Cost": 403.12, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00025", "Order_Date": "2026-10-26", "Promised_Delivery_Date": "2026-11-02", "Actual_Delivery_Date": "2026-11-02", "SKU": "SKU0006", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 10, "Freight_Cost": 6497.28, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00026", "Order_Date": "2026-11-26", "Promised_Delivery_Date": "2026-12-02", "Actual_Delivery_Date": "2026-11-29", "SKU": "SKU0031", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 154, "Freight_Cost": 2917.87, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00029", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-18", "SKU": "SKU0050", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Retail Partner A", "Qty_Shipped": 173, "Freight_Cost": 5670.48, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00030", "Order_Date": "2026-10-30", "Promised_Delivery_Date": "2026-11-07", "Actual_Delivery_Date": "2026-11-04", "SKU": "SKU0034", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 165, "Freight_Cost": 2956.96, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00031", "Order_Date": "2026-09-07", "Promised_Delivery_Date": "2026-09-12", "Actual_Delivery_Date": "2026-09-12", "SKU": "SKU0009", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 36, "Freight_Cost": 333.32, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00033", "Order_Date": "2026-09-29", "Promised_Delivery_Date": "2026-10-02", "Actual_Delivery_Date": "2026-10-06", "SKU": "SKU0042", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 135, "Freight_Cost": 4629.36, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00034", "Order_Date": "2026-10-24", "Promised_Delivery_Date": "2026-11-02", "Actual_Delivery_Date": "2026-11-06", "SKU": "SKU0030", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 158, "Freight_Cost": 3377.33, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00036", "Order_Date": "2026-11-15", "Promised_Delivery_Date": "2026-11-26", "Actual_Delivery_Date": "2026-11-30", "SKU": "SKU0029", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 146, "Freight_Cost": 4994.24, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00037", "Order_Date": "2026-10-19", "Promised_Delivery_Date": "2026-10-28", "Actual_Delivery_Date": "2026-10-29", "SKU": "SKU0045", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 64, "Freight_Cost": 5585.68, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00039", "Order_Date": "2026-09-17", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-28", "SKU": "SKU0056", "Supplier_ID": "SUP008", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 121, "Freight_Cost": 247.46, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00040", "Order_Date": "2026-09-19", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-26", "SKU": "SKU0031", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 182, "Freight_Cost": 2674.02, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00042", "Order_Date": "2026-11-20", "Promised_Delivery_Date": "2026-12-02", "Actual_Delivery_Date": "2026-12-02", "SKU": "SKU0048", "Supplier_ID": "SUP002", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 199, "Freight_Cost": 4174.3, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00044", "Order_Date": "2026-10-16", "Promised_Delivery_Date": "2026-10-23", "Actual_Delivery_Date": "2026-10-25", "SKU": "SKU0016", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 48, "Freight_Cost": 1261.69, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00049", "Order_Date": "2026-11-24", "Promised_Delivery_Date": "2026-12-02", "Actual_Delivery_Date": "2026-12-02", "SKU": "SKU0037", "Supplier_ID": "SUP001", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 218, "Freight_Cost": 5891.39, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00050", "Order_Date": "2026-10-07", "Promised_Delivery_Date": "2026-10-12", "Actual_Delivery_Date": "2026-10-13", "SKU": "SKU0041", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 178, "Freight_Cost": 4947.92, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00052", "Order_Date": "2026-12-03", "Promised_Delivery_Date": "2026-12-07", "Actual_Delivery_Date": "2026-12-05", "SKU": "SKU0021", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 38, "Freight_Cost": 5144.36, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00053", "Order_Date": "2026-10-17", "Promised_Delivery_Date": "2026-10-27", "Actual_Delivery_Date": "2026-11-03", "SKU": "SKU0054", "Supplier_ID": "SUP003", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 211, "Freight_Cost": 2024.15, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00054", "Order_Date": "2026-10-14", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-21", "SKU": "SKU0010", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 98, "Freight_Cost": 723.42, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00055", "Order_Date": "2026-10-21", "Promised_Delivery_Date": "2026-10-23", "Actual_Delivery_Date": "2026-10-23", "SKU": "SKU0008", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 154, "Freight_Cost": 2569.51, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00058", "Order_Date": "2026-09-05", "Promised_Delivery_Date": "2026-09-11", "Actual_Delivery_Date": "2026-09-15", "SKU": "SKU0007", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 104, "Freight_Cost": 3030.64, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00059", "Order_Date": "2026-11-25", "Promised_Delivery_Date": "2026-12-05", "Actual_Delivery_Date": "2026-12-07", "SKU": "SKU0048", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 218, "Freight_Cost": 3257.35, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00061", "Order_Date": "2026-09-13", "Promised_Delivery_Date": "2026-09-25", "Actual_Delivery_Date": "2026-09-26", "SKU": "SKU0058", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 75, "Freight_Cost": 1355.28, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00063", "Order_Date": "2026-12-10", "Promised_Delivery_Date": "2026-12-21", "Actual_Delivery_Date": "2026-12-21", "SKU": "SKU0054", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 213, "Freight_Cost": 5672.57, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00064", "Order_Date": "2026-10-13", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-14", "SKU": "SKU0055", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 69, "Freight_Cost": 5220.56, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00065", "Order_Date": "2026-09-15", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-24", "SKU": "SKU0001", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 87, "Freight_Cost": 250.21, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00069", "Order_Date": "2026-09-14", "Promised_Delivery_Date": "2026-09-23", "Actual_Delivery_Date": "2026-09-27", "SKU": "SKU0058", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 42, "Freight_Cost": 567.08, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00073", "Order_Date": "2026-09-20", "Promised_Delivery_Date": "2026-10-02", "Actual_Delivery_Date": "2026-10-06", "SKU": "SKU0006", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 29, "Freight_Cost": 4878.14, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00074", "Order_Date": "2026-10-18", "Promised_Delivery_Date": "2026-10-22", "Actual_Delivery_Date": "2026-10-29", "SKU": "SKU0038", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 95, "Freight_Cost": 5697.41, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00075", "Order_Date": "2026-12-06", "Promised_Delivery_Date": "2026-12-14", "Actual_Delivery_Date": "2026-12-11", "SKU": "SKU0039", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 152, "Freight_Cost": 3372.07, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00076", "Order_Date": "2026-09-20", "Promised_Delivery_Date": "2026-10-02", "Actual_Delivery_Date": "2026-10-06", "SKU": "SKU0055", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 99, "Freight_Cost": 879.52, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00078", "Order_Date": "2026-11-29", "Promised_Delivery_Date": "2026-12-05", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0001", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 173, "Freight_Cost": 2694.98, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00079", "Order_Date": "2026-09-19", "Promised_Delivery_Date": "2026-10-01", "Actual_Delivery_Date": "2026-09-28", "SKU": "SKU0048", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 121, "Freight_Cost": 2314.69, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00080", "Order_Date": "2026-10-18", "Promised_Delivery_Date": "2026-10-24", "Actual_Delivery_Date": "2026-10-25", "SKU": "SKU0039", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 45, "Freight_Cost": 4940.67, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00081", "Order_Date": "2026-09-07", "Promised_Delivery_Date": "2026-09-19", "Actual_Delivery_Date": "2026-09-17", "SKU": "SKU0029", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 118, "Freight_Cost": 2780.07, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00082", "Order_Date": "2026-09-28", "Promised_Delivery_Date": "2026-10-08", "Actual_Delivery_Date": "2026-10-06", "SKU": "SKU0028", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 129, "Freight_Cost": 3496.03, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00084", "Order_Date": "2026-12-08", "Promised_Delivery_Date": "2026-12-12", "Actual_Delivery_Date": "2026-12-12", "SKU": "SKU0021", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 196, "Freight_Cost": 2884.66, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00086", "Order_Date": "2026-09-03", "Promised_Delivery_Date": "2026-09-12", "Actual_Delivery_Date": "2026-09-10", "SKU": "SKU0037", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 186, "Freight_Cost": 4214.9, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00087", "Order_Date": "2026-10-08", "Promised_Delivery_Date": "2026-10-11", "Actual_Delivery_Date": "2026-10-13", "SKU": "SKU0021", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 217, "Freight_Cost": 4529.02, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00088", "Order_Date": "2026-10-17", "Promised_Delivery_Date": "2026-10-20", "Actual_Delivery_Date": "2026-10-22", "SKU": "SKU0016", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 139, "Freight_Cost": 649.41, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00089", "Order_Date": "2026-10-10", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-17", "SKU": "SKU0050", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 167, "Freight_Cost": 874.07, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00090", "Order_Date": "2026-11-05", "Promised_Delivery_Date": "2026-11-10", "Actual_Delivery_Date": "2026-11-11", "SKU": "SKU0047", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 42, "Freight_Cost": 1775.4, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00093", "Order_Date": "2026-10-09", "Promised_Delivery_Date": "2026-10-15", "Actual_Delivery_Date": "2026-10-12", "SKU": "SKU0033", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 120, "Freight_Cost": 388.81, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00096", "Order_Date": "2026-09-08", "Promised_Delivery_Date": "2026-09-17", "Actual_Delivery_Date": "2026-09-15", "SKU": "SKU0046", "Supplier_ID": "SUP002", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 15, "Freight_Cost": 1723.17, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00097", "Order_Date": "2026-10-27", "Promised_Delivery_Date": "2026-11-05", "Actual_Delivery_Date": "2026-11-12", "SKU": "SKU0040", "Supplier_ID": "SUP003", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 77, "Freight_Cost": 2610.1, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00100", "Order_Date": "2026-10-15", "Promised_Delivery_Date": "2026-10-21", "Actual_Delivery_Date": "2026-10-23", "SKU": "SKU0039", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 101, "Freight_Cost": 4236.18, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00101", "Order_Date": "2026-10-13", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-24", "SKU": "SKU0042", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 9, "Freight_Cost": 2452.5, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00103", "Order_Date": "2026-12-10", "Promised_Delivery_Date": "2026-12-13", "Actual_Delivery_Date": "2026-12-20", "SKU": "SKU0054", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 38, "Freight_Cost": 3942.51, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00105", "Order_Date": "2026-12-02", "Promised_Delivery_Date": "2026-12-07", "Actual_Delivery_Date": "2026-12-11", "SKU": "SKU0019", "Supplier_ID": "SUP008", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 66, "Freight_Cost": 2115.12, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00106", "Order_Date": "2026-12-13", "Promised_Delivery_Date": "2026-12-22", "Actual_Delivery_Date": "2026-12-22", "SKU": "SKU0044", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 204, "Freight_Cost": 2574.89, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00107", "Order_Date": "2026-11-07", "Promised_Delivery_Date": "2026-11-15", "Actual_Delivery_Date": "2026-11-14", "SKU": "SKU0052", "Supplier_ID": "SUP003", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 169, "Freight_Cost": 3201.75, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00110", "Order_Date": "2026-10-21", "Promised_Delivery_Date": "2026-10-31", "Actual_Delivery_Date": "2026-11-01", "SKU": "SKU0025", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 12, "Freight_Cost": 2173.65, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00111", "Order_Date": "2026-09-13", "Promised_Delivery_Date": "2026-09-25", "Actual_Delivery_Date": "2026-09-26", "SKU": "SKU0009", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 183, "Freight_Cost": 5427.55, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00112", "Order_Date": "2026-12-07", "Promised_Delivery_Date": "2026-12-16", "Actual_Delivery_Date": "2026-12-20", "SKU": "SKU0001", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 60, "Freight_Cost": 5452.02, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00114", "Order_Date": "2026-10-24", "Promised_Delivery_Date": "2026-11-05", "Actual_Delivery_Date": "2026-11-09", "SKU": "SKU0008", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 9, "Freight_Cost": 4162.91, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00115", "Order_Date": "2026-11-13", "Promised_Delivery_Date": "2026-11-18", "Actual_Delivery_Date": "2026-11-17", "SKU": "SKU0028", "Supplier_ID": "SUP001", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 66, "Freight_Cost": 3773.71, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00116", "Order_Date": "2026-09-24", "Promised_Delivery_Date": "2026-10-06", "Actual_Delivery_Date": "2026-10-04", "SKU": "SKU0024", "Supplier_ID": "SUP002", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 134, "Freight_Cost": 5143.72, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00118", "Order_Date": "2026-09-03", "Promised_Delivery_Date": "2026-09-10", "Actual_Delivery_Date": "2026-09-08", "SKU": "SKU0016", "Supplier_ID": "SUP002", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 39, "Freight_Cost": 431.53, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00120", "Order_Date": "2026-10-29", "Promised_Delivery_Date": "2026-10-31", "Actual_Delivery_Date": "2026-10-31", "SKU": "SKU0003", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 84, "Freight_Cost": 3422.69, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00121", "Order_Date": "2026-12-14", "Promised_Delivery_Date": "2026-12-24", "Actual_Delivery_Date": "2026-12-28", "SKU": "SKU0003", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 204, "Freight_Cost": 453.56, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00122", "Order_Date": "2026-11-23", "Promised_Delivery_Date": "2026-11-30", "Actual_Delivery_Date": "2026-11-30", "SKU": "SKU0052", "Supplier_ID": "SUP006", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 195, "Freight_Cost": 2942.33, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00125", "Order_Date": "2026-10-12", "Promised_Delivery_Date": "2026-10-24", "Actual_Delivery_Date": "2026-10-24", "SKU": "SKU0029", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 94, "Freight_Cost": 2989.27, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00126", "Order_Date": "2026-12-03", "Promised_Delivery_Date": "2026-12-10", "Actual_Delivery_Date": "2026-12-12", "SKU": "SKU0041", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 98, "Freight_Cost": 3408.1, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00127", "Order_Date": "2026-12-05", "Promised_Delivery_Date": "2026-12-17", "Actual_Delivery_Date": "2026-12-16", "SKU": "SKU0010", "Supplier_ID": "SUP008", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 22, "Freight_Cost": 1648.57, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00129", "Order_Date": "2026-10-18", "Promised_Delivery_Date": "2026-10-25", "Actual_Delivery_Date": "2026-10-29", "SKU": "SKU0037", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 106, "Freight_Cost": 2146.35, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00130", "Order_Date": "2026-10-06", "Promised_Delivery_Date": "2026-10-11", "Actual_Delivery_Date": "2026-10-09", "SKU": "SKU0048", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 104, "Freight_Cost": 5950.99, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00132", "Order_Date": "2026-11-02", "Promised_Delivery_Date": "2026-11-07", "Actual_Delivery_Date": "2026-11-05", "SKU": "SKU0055", "Supplier_ID": "SUP002", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 187, "Freight_Cost": 2976.46, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00134", "Order_Date": "2026-09-21", "Promised_Delivery_Date": "2026-10-03", "Actual_Delivery_Date": "2026-10-02", "SKU": "SKU0033", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 207, "Freight_Cost": 1031.87, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00135", "Order_Date": "2026-12-11", "Promised_Delivery_Date": "2026-12-20", "Actual_Delivery_Date": "2026-12-17", "SKU": "SKU0036", "Supplier_ID": "SUP006", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 38, "Freight_Cost": 4035.87, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00137", "Order_Date": "2026-11-13", "Promised_Delivery_Date": "2026-11-16", "Actual_Delivery_Date": "2026-11-15", "SKU": "SKU0042", "Supplier_ID": "SUP002", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 179, "Freight_Cost": 3435.24, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00138", "Order_Date": "2026-09-17", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-26", "SKU": "SKU0028", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 44, "Freight_Cost": 2081.19, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00139", "Order_Date": "2026-09-21", "Promised_Delivery_Date": "2026-09-28", "Actual_Delivery_Date": "2026-09-28", "SKU": "SKU0034", "Supplier_ID": "SUP005", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 55, "Freight_Cost": 4182.61, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00141", "Order_Date": "2026-09-20", "Promised_Delivery_Date": "2026-09-24", "Actual_Delivery_Date": "2026-09-25", "SKU": "SKU0003", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 169, "Freight_Cost": 5045.99, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00142", "Order_Date": "2026-10-04", "Promised_Delivery_Date": "2026-10-16", "Actual_Delivery_Date": "2026-10-16", "SKU": "SKU0027", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 79, "Freight_Cost": 4226.11, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00145", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-18", "Actual_Delivery_Date": "2026-10-20", "SKU": "SKU0049", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 32, "Freight_Cost": 2176.39, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00147", "Order_Date": "2026-11-18", "Promised_Delivery_Date": "2026-11-26", "Actual_Delivery_Date": "2026-11-26", "SKU": "SKU0053", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 53, "Freight_Cost": 4995.82, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00150", "Order_Date": "2026-11-23", "Promised_Delivery_Date": "2026-12-05", "Actual_Delivery_Date": "2026-12-09", "SKU": "SKU0035", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 39, "Freight_Cost": 5753.59, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00151", "Order_Date": "2026-12-03", "Promised_Delivery_Date": "2026-12-10", "Actual_Delivery_Date": "2026-12-12", "SKU": "SKU0003", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 148, "Freight_Cost": 1386.06, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00153", "Order_Date": "2026-11-27", "Promised_Delivery_Date": "2026-12-08", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0007", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 147, "Freight_Cost": 6112.32, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00154", "Order_Date": "2026-12-06", "Promised_Delivery_Date": "2026-12-10", "Actual_Delivery_Date": "2026-12-10", "SKU": "SKU0033", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Retail Partner A", "Qty_Shipped": 16, "Freight_Cost": 397.1, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00155", "Order_Date": "2026-12-01", "Promised_Delivery_Date": "2026-12-08", "Actual_Delivery_Date": "2026-12-12", "SKU": "SKU0030", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 40, "Freight_Cost": 2232.58, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00162", "Order_Date": "2026-10-31", "Promised_Delivery_Date": "2026-11-02", "Actual_Delivery_Date": "2026-11-01", "SKU": "SKU0014", "Supplier_ID": "SUP006", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 101, "Freight_Cost": 2142.33, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00163", "Order_Date": "2026-09-23", "Promised_Delivery_Date": "2026-10-02", "Actual_Delivery_Date": "2026-10-09", "SKU": "SKU0035", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 128, "Freight_Cost": 1370.88, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00164", "Order_Date": "2026-10-02", "Promised_Delivery_Date": "2026-10-08", "Actual_Delivery_Date": "2026-10-15", "SKU": "SKU0015", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 181, "Freight_Cost": 4626.68, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00165", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-20", "Actual_Delivery_Date": "2026-10-21", "SKU": "SKU0060", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 151, "Freight_Cost": 4446.55, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00166", "Order_Date": "2026-10-19", "Promised_Delivery_Date": "2026-10-27", "Actual_Delivery_Date": "2026-10-28", "SKU": "SKU0019", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 93, "Freight_Cost": 6017.46, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00167", "Order_Date": "2026-11-23", "Promised_Delivery_Date": "2026-11-29", "Actual_Delivery_Date": "2026-12-03", "SKU": "SKU0013", "Supplier_ID": "SUP005", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 40, "Freight_Cost": 843.59, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00168", "Order_Date": "2026-12-04", "Promised_Delivery_Date": "2026-12-15", "Actual_Delivery_Date": "2026-12-15", "SKU": "SKU0004", "Supplier_ID": "SUP004", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 30, "Freight_Cost": 2774.46, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00170", "Order_Date": "2026-10-31", "Promised_Delivery_Date": "2026-11-09", "Actual_Delivery_Date": "2026-11-09", "SKU": "SKU0021", "Supplier_ID": "SUP005", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 171, "Freight_Cost": 3795.75, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00172", "Order_Date": "2026-12-05", "Promised_Delivery_Date": "2026-12-11", "Actual_Delivery_Date": "2026-12-08", "SKU": "SKU0020", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 121, "Freight_Cost": 6430.78, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00173", "Order_Date": "2026-11-09", "Promised_Delivery_Date": "2026-11-19", "Actual_Delivery_Date": "2026-11-23", "SKU": "SKU0055", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 212, "Freight_Cost": 865.31, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00176", "Order_Date": "2026-09-18", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-28", "SKU": "SKU0001", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 119, "Freight_Cost": 4936.35, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00179", "Order_Date": "2026-09-29", "Promised_Delivery_Date": "2026-10-03", "Actual_Delivery_Date": "2026-10-07", "SKU": "SKU0030", "Supplier_ID": "SUP006", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 125, "Freight_Cost": 4959.18, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00180", "Order_Date": "2026-12-12", "Promised_Delivery_Date": "2026-12-24", "Actual_Delivery_Date": "2026-12-24", "SKU": "SKU0044", "Supplier_ID": "SUP002", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 140, "Freight_Cost": 4618.91, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00181", "Order_Date": "2026-09-10", "Promised_Delivery_Date": "2026-09-21", "Actual_Delivery_Date": "2026-09-19", "SKU": "SKU0054", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 43, "Freight_Cost": 1194.81, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00184", "Order_Date": "2026-12-02", "Promised_Delivery_Date": "2026-12-04", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0053", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 23, "Freight_Cost": 437.59, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00185", "Order_Date": "2026-10-15", "Promised_Delivery_Date": "2026-10-18", "Actual_Delivery_Date": "2026-10-25", "SKU": "SKU0060", "Supplier_ID": "SUP002", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 78, "Freight_Cost": 2746.31, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00186", "Order_Date": "2026-12-08", "Promised_Delivery_Date": "2026-12-12", "Actual_Delivery_Date": "2026-12-14", "SKU": "SKU0058", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 101, "Freight_Cost": 659.59, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00188", "Order_Date": "2026-09-17", "Promised_Delivery_Date": "2026-09-22", "Actual_Delivery_Date": "2026-09-19", "SKU": "SKU0020", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 141, "Freight_Cost": 2558.41, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00189", "Order_Date": "2026-09-30", "Promised_Delivery_Date": "2026-10-05", "Actual_Delivery_Date": "2026-10-09", "SKU": "SKU0010", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 13, "Freight_Cost": 5290.19, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00190", "Order_Date": "2026-10-24", "Promised_Delivery_Date": "2026-11-04", "Actual_Delivery_Date": "2026-11-01", "SKU": "SKU0014", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 13, "Freight_Cost": 2984.9, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00192", "Order_Date": "2026-12-09", "Promised_Delivery_Date": "2026-12-11", "Actual_Delivery_Date": "2026-12-10", "SKU": "SKU0019", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 152, "Freight_Cost": 3946.78, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00193", "Order_Date": "2026-11-26", "Promised_Delivery_Date": "2026-12-03", "Actual_Delivery_Date": "2026-12-03", "SKU": "SKU0057", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 110, "Freight_Cost": 2058.18, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00195", "Order_Date": "2026-11-22", "Promised_Delivery_Date": "2026-12-04", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0021", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 81, "Freight_Cost": 2540.52, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00196", "Order_Date": "2026-12-06", "Promised_Delivery_Date": "2026-12-16", "Actual_Delivery_Date": "2026-12-20", "SKU": "SKU0055", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 211, "Freight_Cost": 3090.21, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00198", "Order_Date": "2026-11-22", "Promised_Delivery_Date": "2026-11-25", "Actual_Delivery_Date": "2026-11-29", "SKU": "SKU0006", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 101, "Freight_Cost": 4427.82, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00199", "Order_Date": "2026-11-17", "Promised_Delivery_Date": "2026-11-19", "Actual_Delivery_Date": "2026-11-17", "SKU": "SKU0052", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 90, "Freight_Cost": 2075.24, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00201", "Order_Date": "2026-10-01", "Promised_Delivery_Date": "2026-10-11", "Actual_Delivery_Date": "2026-10-12", "SKU": "SKU0025", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 83, "Freight_Cost": 1810.92, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00202", "Order_Date": "2026-11-05", "Promised_Delivery_Date": "2026-11-14", "Actual_Delivery_Date": "2026-11-18", "SKU": "SKU0052", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 99, "Freight_Cost": 2137.05, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00204", "Order_Date": "2026-10-24", "Promised_Delivery_Date": "2026-10-30", "Actual_Delivery_Date": "2026-10-29", "SKU": "SKU0022", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 218, "Freight_Cost": 1710.39, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00205", "Order_Date": "2026-11-10", "Promised_Delivery_Date": "2026-11-22", "Actual_Delivery_Date": "2026-11-23", "SKU": "SKU0049", "Supplier_ID": "SUP008", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 48, "Freight_Cost": 4803.1, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00208", "Order_Date": "2026-09-09", "Promised_Delivery_Date": "2026-09-13", "Actual_Delivery_Date": "2026-09-10", "SKU": "SKU0033", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 163, "Freight_Cost": 4199.58, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00209", "Order_Date": "2026-11-18", "Promised_Delivery_Date": "2026-11-27", "Actual_Delivery_Date": "2026-12-01", "SKU": "SKU0001", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 140, "Freight_Cost": 4735.92, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00210", "Order_Date": "2026-11-08", "Promised_Delivery_Date": "2026-11-14", "Actual_Delivery_Date": "2026-11-11", "SKU": "SKU0053", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 29, "Freight_Cost": 3479.85, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00211", "Order_Date": "2026-10-01", "Promised_Delivery_Date": "2026-10-06", "Actual_Delivery_Date": "2026-10-13", "SKU": "SKU0053", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 25, "Freight_Cost": 2518.88, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00213", "Order_Date": "2026-10-19", "Promised_Delivery_Date": "2026-10-29", "Actual_Delivery_Date": "2026-11-02", "SKU": "SKU0041", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 132, "Freight_Cost": 5517.84, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00214", "Order_Date": "2026-11-22", "Promised_Delivery_Date": "2026-11-29", "Actual_Delivery_Date": "2026-11-27", "SKU": "SKU0059", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 182, "Freight_Cost": 5785.97, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00215", "Order_Date": "2026-10-31", "Promised_Delivery_Date": "2026-11-06", "Actual_Delivery_Date": "2026-11-03", "SKU": "SKU0044", "Supplier_ID": "SUP005", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 173, "Freight_Cost": 358.93, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00216", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-13", "Actual_Delivery_Date": "2026-10-13", "SKU": "SKU0010", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 46, "Freight_Cost": 3731.13, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00217", "Order_Date": "2026-11-12", "Promised_Delivery_Date": "2026-11-20", "Actual_Delivery_Date": "2026-11-27", "SKU": "SKU0025", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 195, "Freight_Cost": 6336.95, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00218", "Order_Date": "2026-09-07", "Promised_Delivery_Date": "2026-09-10", "Actual_Delivery_Date": "2026-09-12", "SKU": "SKU0054", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 201, "Freight_Cost": 4048.04, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00219", "Order_Date": "2026-11-16", "Promised_Delivery_Date": "2026-11-24", "Actual_Delivery_Date": "2026-11-25", "SKU": "SKU0041", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 63, "Freight_Cost": 2409.4, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00221", "Order_Date": "2026-12-01", "Promised_Delivery_Date": "2026-12-04", "Actual_Delivery_Date": "2026-12-02", "SKU": "SKU0010", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 86, "Freight_Cost": 2440.45, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00223", "Order_Date": "2026-10-28", "Promised_Delivery_Date": "2026-11-07", "Actual_Delivery_Date": "2026-11-14", "SKU": "SKU0027", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 95, "Freight_Cost": 3669.3, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00225", "Order_Date": "2026-11-11", "Promised_Delivery_Date": "2026-11-16", "Actual_Delivery_Date": "2026-11-23", "SKU": "SKU0044", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 73, "Freight_Cost": 2062.18, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00226", "Order_Date": "2026-11-03", "Promised_Delivery_Date": "2026-11-07", "Actual_Delivery_Date": "2026-11-05", "SKU": "SKU0028", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 128, "Freight_Cost": 5119.93, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00229", "Order_Date": "2026-11-23", "Promised_Delivery_Date": "2026-12-04", "Actual_Delivery_Date": "2026-12-03", "SKU": "SKU0021", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 50, "Freight_Cost": 6275.05, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00230", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-21", "SKU": "SKU0051", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 76, "Freight_Cost": 5334.74, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00231", "Order_Date": "2026-10-21", "Promised_Delivery_Date": "2026-10-28", "Actual_Delivery_Date": "2026-10-26", "SKU": "SKU0013", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Retail Partner A", "Qty_Shipped": 191, "Freight_Cost": 3081.3, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00232", "Order_Date": "2026-11-30", "Promised_Delivery_Date": "2026-12-05", "Actual_Delivery_Date": "2026-12-09", "SKU": "SKU0054", "Supplier_ID": "SUP002", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 40, "Freight_Cost": 4171.68, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00236", "Order_Date": "2026-11-22", "Promised_Delivery_Date": "2026-12-04", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0051", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 30, "Freight_Cost": 1792.99, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00237", "Order_Date": "2026-11-05", "Promised_Delivery_Date": "2026-11-15", "Actual_Delivery_Date": "2026-11-22", "SKU": "SKU0045", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 105, "Freight_Cost": 3090.45, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00238", "Order_Date": "2026-11-26", "Promised_Delivery_Date": "2026-12-07", "Actual_Delivery_Date": "2026-12-14", "SKU": "SKU0023", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 80, "Freight_Cost": 2791.44, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00239", "Order_Date": "2026-09-11", "Promised_Delivery_Date": "2026-09-14", "Actual_Delivery_Date": "2026-09-13", "SKU": "SKU0020", "Supplier_ID": "SUP006", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 138, "Freight_Cost": 3216.58, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00241", "Order_Date": "2026-11-30", "Promised_Delivery_Date": "2026-12-03", "Actual_Delivery_Date": "2026-11-30", "SKU": "SKU0042", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 137, "Freight_Cost": 1257.78, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00244", "Order_Date": "2026-11-30", "Promised_Delivery_Date": "2026-12-05", "Actual_Delivery_Date": "2026-12-05", "SKU": "SKU0049", "Supplier_ID": "SUP002", "Warehouse_ID": "WH05", "Customer": "Retail Partner A", "Qty_Shipped": 209, "Freight_Cost": 5687.07, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00245", "Order_Date": "2026-09-24", "Promised_Delivery_Date": "2026-10-01", "Actual_Delivery_Date": "2026-10-02", "SKU": "SKU0030", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 140, "Freight_Cost": 6283.57, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00246", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-22", "Actual_Delivery_Date": "2026-10-24", "SKU": "SKU0026", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 122, "Freight_Cost": 4070.25, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00247", "Order_Date": "2026-12-14", "Promised_Delivery_Date": "2026-12-26", "Actual_Delivery_Date": "2026-12-26", "SKU": "SKU0038", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "Customer": "Oem Customer C", "Qty_Shipped": 35, "Freight_Cost": 1664.94, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00250", "Order_Date": "2026-09-24", "Promised_Delivery_Date": "2026-10-01", "Actual_Delivery_Date": "2026-10-05", "SKU": "SKU0004", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 39, "Freight_Cost": 1389.07, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00252", "Order_Date": "2026-11-02", "Promised_Delivery_Date": "2026-11-06", "Actual_Delivery_Date": "2026-11-04", "SKU": "SKU0002", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 75, "Freight_Cost": 1577.76, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00253", "Order_Date": "2026-10-07", "Promised_Delivery_Date": "2026-10-11", "Actual_Delivery_Date": "2026-10-15", "SKU": "SKU0048", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 33, "Freight_Cost": 3786.73, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00254", "Order_Date": "2026-10-05", "Promised_Delivery_Date": "2026-10-15", "Actual_Delivery_Date": "2026-10-16", "SKU": "SKU0053", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 60, "Freight_Cost": 6435.08, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00255", "Order_Date": "2026-09-14", "Promised_Delivery_Date": "2026-09-26", "Actual_Delivery_Date": "2026-09-26", "SKU": "SKU0056", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 94, "Freight_Cost": 5624.97, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00256", "Order_Date": "2026-09-12", "Promised_Delivery_Date": "2026-09-21", "Actual_Delivery_Date": "2026-09-19", "SKU": "SKU0014", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 47, "Freight_Cost": 4062.56, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00257", "Order_Date": "2026-12-10", "Promised_Delivery_Date": "2026-12-15", "Actual_Delivery_Date": "2026-12-15", "SKU": "SKU0037", "Supplier_ID": "SUP006", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 157, "Freight_Cost": 3571.18, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00258", "Order_Date": "2026-10-12", "Promised_Delivery_Date": "2026-10-18", "Actual_Delivery_Date": "2026-10-18", "SKU": "SKU0018", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 20, "Freight_Cost": 6452.29, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00259", "Order_Date": "2026-11-23", "Promised_Delivery_Date": "2026-11-27", "Actual_Delivery_Date": "2026-11-26", "SKU": "SKU0010", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 130, "Freight_Cost": 1052.79, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00263", "Order_Date": "2026-10-07", "Promised_Delivery_Date": "2026-10-14", "Actual_Delivery_Date": "2026-10-21", "SKU": "SKU0009", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 16, "Freight_Cost": 782.3, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00264", "Order_Date": "2026-12-10", "Promised_Delivery_Date": "2026-12-19", "Actual_Delivery_Date": "2026-12-16", "SKU": "SKU0060", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 5, "Freight_Cost": 6448.17, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00266", "Order_Date": "2026-09-11", "Promised_Delivery_Date": "2026-09-18", "Actual_Delivery_Date": "2026-09-17", "SKU": "SKU0026", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 172, "Freight_Cost": 729.11, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00268", "Order_Date": "2026-09-02", "Promised_Delivery_Date": "2026-09-04", "Actual_Delivery_Date": "2026-09-05", "SKU": "SKU0056", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 23, "Freight_Cost": 1603.81, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00269", "Order_Date": "2026-09-12", "Promised_Delivery_Date": "2026-09-15", "Actual_Delivery_Date": "2026-09-13", "SKU": "SKU0024", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 203, "Freight_Cost": 5314.89, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00270", "Order_Date": "2026-09-18", "Promised_Delivery_Date": "2026-09-30", "Actual_Delivery_Date": "2026-09-29", "SKU": "SKU0034", "Supplier_ID": "SUP001", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 117, "Freight_Cost": 2380.04, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00272", "Order_Date": "2026-09-16", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-29", "SKU": "SKU0028", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 75, "Freight_Cost": 4243.34, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00275", "Order_Date": "2026-11-21", "Promised_Delivery_Date": "2026-12-02", "Actual_Delivery_Date": "2026-11-30", "SKU": "SKU0057", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 38, "Freight_Cost": 2606.42, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00276", "Order_Date": "2026-11-12", "Promised_Delivery_Date": "2026-11-20", "Actual_Delivery_Date": "2026-11-21", "SKU": "SKU0044", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 9, "Freight_Cost": 3879.76, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00277", "Order_Date": "2026-09-02", "Promised_Delivery_Date": "2026-09-08", "Actual_Delivery_Date": "2026-09-08", "SKU": "SKU0060", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 78, "Freight_Cost": 4141.42, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00279", "Order_Date": "2026-09-11", "Promised_Delivery_Date": "2026-09-17", "Actual_Delivery_Date": "2026-09-15", "SKU": "SKU0059", "Supplier_ID": "SUP004", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 88, "Freight_Cost": 2631.15, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00280", "Order_Date": "2026-11-21", "Promised_Delivery_Date": "2026-12-03", "Actual_Delivery_Date": "2026-12-01", "SKU": "SKU0045", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 67, "Freight_Cost": 697.45, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00281", "Order_Date": "2026-10-26", "Promised_Delivery_Date": "2026-10-29", "Actual_Delivery_Date": "2026-11-02", "SKU": "SKU0039", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 35, "Freight_Cost": 230.42, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00283", "Order_Date": "2026-10-05", "Promised_Delivery_Date": "2026-10-08", "Actual_Delivery_Date": "2026-10-05", "SKU": "SKU0052", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 21, "Freight_Cost": 1819.73, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00285", "Order_Date": "2026-09-21", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-25", "SKU": "SKU0044", "Supplier_ID": "SUP002", "Warehouse_ID": "WH02", "Customer": "Online Channel", "Qty_Shipped": 5, "Freight_Cost": 429.64, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00287", "Order_Date": "2026-12-01", "Promised_Delivery_Date": "2026-12-13", "Actual_Delivery_Date": "2026-12-15", "SKU": "SKU0021", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 74, "Freight_Cost": 5395.08, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00288", "Order_Date": "2026-11-13", "Promised_Delivery_Date": "2026-11-20", "Actual_Delivery_Date": "2026-11-18", "SKU": "SKU0044", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 210, "Freight_Cost": 3425.17, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00290", "Order_Date": "2026-09-02", "Promised_Delivery_Date": "2026-09-09", "Actual_Delivery_Date": "2026-09-09", "SKU": "SKU0037", "Supplier_ID": "SUP005", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 123, "Freight_Cost": 2488.54, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00291", "Order_Date": "2026-11-03", "Promised_Delivery_Date": "2026-11-08", "Actual_Delivery_Date": "2026-11-15", "SKU": "SKU0010", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 64, "Freight_Cost": 3588.81, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00292", "Order_Date": "2026-11-21", "Promised_Delivery_Date": "2026-11-23", "Actual_Delivery_Date": "2026-11-24", "SKU": "SKU0049", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 57, "Freight_Cost": 3514.32, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00293", "Order_Date": "2026-10-01", "Promised_Delivery_Date": "2026-10-09", "Actual_Delivery_Date": "2026-10-13", "SKU": "SKU0010", "Supplier_ID": "SUP005", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 64, "Freight_Cost": 5847.78, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00295", "Order_Date": "2026-12-14", "Promised_Delivery_Date": "2026-12-22", "Actual_Delivery_Date": "2026-12-20", "SKU": "SKU0037", "Supplier_ID": "SUP001", "Warehouse_ID": "WH04", "Customer": "Retail Partner B", "Qty_Shipped": 65, "Freight_Cost": 2002.14, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00296", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-19", "Actual_Delivery_Date": "2026-10-20", "SKU": "SKU0029", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 56, "Freight_Cost": 1014.31, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00297", "Order_Date": "2026-12-08", "Promised_Delivery_Date": "2026-12-19", "Actual_Delivery_Date": "2026-12-17", "SKU": "SKU0007", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 85, "Freight_Cost": 2731.35, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00299", "Order_Date": "2026-11-27", "Promised_Delivery_Date": "2026-12-03", "Actual_Delivery_Date": "2026-11-30", "SKU": "SKU0054", "Supplier_ID": "SUP006", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 187, "Freight_Cost": 1726.19, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00300", "Order_Date": "2026-10-16", "Promised_Delivery_Date": "2026-10-24", "Actual_Delivery_Date": "2026-10-31", "SKU": "SKU0044", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 12, "Freight_Cost": 6195.81, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00301", "Order_Date": "2026-10-28", "Promised_Delivery_Date": "2026-11-07", "Actual_Delivery_Date": "2026-11-14", "SKU": "SKU0007", "Supplier_ID": "SUP008", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 36, "Freight_Cost": 225.93, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00302", "Order_Date": "2026-12-09", "Promised_Delivery_Date": "2026-12-14", "Actual_Delivery_Date": "2026-12-13", "SKU": "SKU0053", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "Customer": "Retail Partner A", "Qty_Shipped": 154, "Freight_Cost": 3871.85, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00303", "Order_Date": "2026-12-14", "Promised_Delivery_Date": "2026-12-17", "Actual_Delivery_Date": "2026-12-14", "SKU": "SKU0013", "Supplier_ID": "SUP008", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 217, "Freight_Cost": 5286.43, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00304", "Order_Date": "2026-09-16", "Promised_Delivery_Date": "2026-09-18", "Actual_Delivery_Date": "2026-09-22", "SKU": "SKU0011", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 12, "Freight_Cost": 2580.33, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00305", "Order_Date": "2026-10-25", "Promised_Delivery_Date": "2026-10-29", "Actual_Delivery_Date": "2026-10-30", "SKU": "SKU0059", "Supplier_ID": "SUP003", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 119, "Freight_Cost": 5759.74, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00309", "Order_Date": "2026-11-16", "Promised_Delivery_Date": "2026-11-21", "Actual_Delivery_Date": "2026-11-18", "SKU": "SKU0004", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Oem Customer C", "Qty_Shipped": 201, "Freight_Cost": 3858.33, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00310", "Order_Date": "2026-09-30", "Promised_Delivery_Date": "2026-10-04", "Actual_Delivery_Date": "2026-10-02", "SKU": "SKU0043", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Online Channel", "Qty_Shipped": 213, "Freight_Cost": 5174.36, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00311", "Order_Date": "2026-12-04", "Promised_Delivery_Date": "2026-12-06", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0055", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 50, "Freight_Cost": 1652.1, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00313", "Order_Date": "2026-09-25", "Promised_Delivery_Date": "2026-10-04", "Actual_Delivery_Date": "2026-10-11", "SKU": "SKU0012", "Supplier_ID": "SUP008", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 19, "Freight_Cost": 1627.16, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00315", "Order_Date": "2026-12-01", "Promised_Delivery_Date": "2026-12-05", "Actual_Delivery_Date": "2026-12-06", "SKU": "SKU0002", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 203, "Freight_Cost": 854.35, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00316", "Order_Date": "2026-11-07", "Promised_Delivery_Date": "2026-11-14", "Actual_Delivery_Date": "2026-11-12", "SKU": "SKU0046", "Supplier_ID": "SUP007", "Warehouse_ID": "WH05", "Customer": "Retail Partner A", "Qty_Shipped": 91, "Freight_Cost": 2066.21, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00321", "Order_Date": "2026-10-01", "Promised_Delivery_Date": "2026-10-08", "Actual_Delivery_Date": "2026-10-09", "SKU": "SKU0041", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 7, "Freight_Cost": 1834.1, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00322", "Order_Date": "2026-10-02", "Promised_Delivery_Date": "2026-10-05", "Actual_Delivery_Date": "2026-10-06", "SKU": "SKU0051", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 103, "Freight_Cost": 2932.7, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00324", "Order_Date": "2026-11-01", "Promised_Delivery_Date": "2026-11-12", "Actual_Delivery_Date": "2026-11-12", "SKU": "SKU0029", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 10, "Freight_Cost": 2173.85, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00325", "Order_Date": "2026-09-14", "Promised_Delivery_Date": "2026-09-17", "Actual_Delivery_Date": "2026-09-18", "SKU": "SKU0057", "Supplier_ID": "SUP007", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 145, "Freight_Cost": 6130.65, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00327", "Order_Date": "2026-09-13", "Promised_Delivery_Date": "2026-09-20", "Actual_Delivery_Date": "2026-09-20", "SKU": "SKU0027", "Supplier_ID": "SUP005", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 65, "Freight_Cost": 759.07, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00329", "Order_Date": "2026-11-24", "Promised_Delivery_Date": "2026-12-06", "Actual_Delivery_Date": "2026-12-10", "SKU": "SKU0007", "Supplier_ID": "SUP001", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 168, "Freight_Cost": 2003.0, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00330", "Order_Date": "2026-09-11", "Promised_Delivery_Date": "2026-09-20", "Actual_Delivery_Date": "2026-09-18", "SKU": "SKU0051", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 174, "Freight_Cost": 1832.78, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00331", "Order_Date": "2026-11-22", "Promised_Delivery_Date": "2026-12-02", "Actual_Delivery_Date": "2026-12-04", "SKU": "SKU0024", "Supplier_ID": "SUP007", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 119, "Freight_Cost": 433.32, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00332", "Order_Date": "2026-10-27", "Promised_Delivery_Date": "2026-11-05", "Actual_Delivery_Date": "2026-11-05", "SKU": "SKU0054", "Supplier_ID": "SUP005", "Warehouse_ID": "WH05", "Customer": "Retail Partner A", "Qty_Shipped": 43, "Freight_Cost": 4926.69, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00334", "Order_Date": "2026-10-20", "Promised_Delivery_Date": "2026-10-30", "Actual_Delivery_Date": "2026-11-01", "SKU": "SKU0044", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 126, "Freight_Cost": 2047.71, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00335", "Order_Date": "2026-10-21", "Promised_Delivery_Date": "2026-10-23", "Actual_Delivery_Date": "2026-10-30", "SKU": "SKU0058", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 49, "Freight_Cost": 6176.54, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00336", "Order_Date": "2026-09-22", "Promised_Delivery_Date": "2026-09-27", "Actual_Delivery_Date": "2026-09-27", "SKU": "SKU0003", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 56, "Freight_Cost": 6482.66, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00337", "Order_Date": "2026-11-20", "Promised_Delivery_Date": "2026-11-24", "Actual_Delivery_Date": "2026-11-24", "SKU": "SKU0059", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 147, "Freight_Cost": 2673.2, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00339", "Order_Date": "2026-09-15", "Promised_Delivery_Date": "2026-09-23", "Actual_Delivery_Date": "2026-09-22", "SKU": "SKU0037", "Supplier_ID": "SUP002", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 204, "Freight_Cost": 791.29, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00341", "Order_Date": "2026-09-23", "Promised_Delivery_Date": "2026-09-29", "Actual_Delivery_Date": "2026-10-01", "SKU": "SKU0040", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Distributor D", "Qty_Shipped": 89, "Freight_Cost": 4534.76, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00342", "Order_Date": "2026-09-07", "Promised_Delivery_Date": "2026-09-16", "Actual_Delivery_Date": "2026-09-16", "SKU": "SKU0002", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 76, "Freight_Cost": 5502.08, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00343", "Order_Date": "2026-11-29", "Promised_Delivery_Date": "2026-12-11", "Actual_Delivery_Date": "2026-12-09", "SKU": "SKU0009", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 73, "Freight_Cost": 4777.88, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00344", "Order_Date": "2026-11-17", "Promised_Delivery_Date": "2026-11-29", "Actual_Delivery_Date": "2026-11-27", "SKU": "SKU0029", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 199, "Freight_Cost": 3429.78, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00346", "Order_Date": "2026-11-07", "Promised_Delivery_Date": "2026-11-18", "Actual_Delivery_Date": "2026-11-15", "SKU": "SKU0013", "Supplier_ID": "SUP004", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 13, "Freight_Cost": 3048.45, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00347", "Order_Date": "2026-10-17", "Promised_Delivery_Date": "2026-10-22", "Actual_Delivery_Date": "2026-10-22", "SKU": "SKU0053", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 167, "Freight_Cost": 6011.52, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00348", "Order_Date": "2026-11-27", "Promised_Delivery_Date": "2026-11-29", "Actual_Delivery_Date": "2026-11-29", "SKU": "SKU0032", "Supplier_ID": "SUP008", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 155, "Freight_Cost": 3650.97, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00355", "Order_Date": "2026-10-06", "Promised_Delivery_Date": "2026-10-18", "Actual_Delivery_Date": "2026-10-19", "SKU": "SKU0017", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 137, "Freight_Cost": 5010.76, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00358", "Order_Date": "2026-12-10", "Promised_Delivery_Date": "2026-12-19", "Actual_Delivery_Date": "2026-12-20", "SKU": "SKU0020", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 80, "Freight_Cost": 769.78, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00359", "Order_Date": "2026-09-17", "Promised_Delivery_Date": "2026-09-23", "Actual_Delivery_Date": "2026-09-30", "SKU": "SKU0044", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 95, "Freight_Cost": 1568.13, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00360", "Order_Date": "2026-10-10", "Promised_Delivery_Date": "2026-10-18", "Actual_Delivery_Date": "2026-10-19", "SKU": "SKU0017", "Supplier_ID": "SUP005", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 125, "Freight_Cost": 490.85, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00362", "Order_Date": "2026-10-09", "Promised_Delivery_Date": "2026-10-17", "Actual_Delivery_Date": "2026-10-14", "SKU": "SKU0009", "Supplier_ID": "SUP004", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 150, "Freight_Cost": 5819.57, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00364", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-23", "Actual_Delivery_Date": "2026-10-20", "SKU": "SKU0029", "Supplier_ID": "SUP005", "Warehouse_ID": "WH02", "Customer": "Retail Partner B", "Qty_Shipped": 152, "Freight_Cost": 5004.47, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00365", "Order_Date": "2026-11-02", "Promised_Delivery_Date": "2026-11-05", "Actual_Delivery_Date": "2026-11-04", "SKU": "SKU0028", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 127, "Freight_Cost": 2584.06, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00367", "Order_Date": "2026-09-01", "Promised_Delivery_Date": "2026-09-13", "Actual_Delivery_Date": "2026-09-13", "SKU": "SKU0045", "Supplier_ID": "SUP006", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 31, "Freight_Cost": 2585.55, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00368", "Order_Date": "2026-11-15", "Promised_Delivery_Date": "2026-11-21", "Actual_Delivery_Date": "2026-11-20", "SKU": "SKU0053", "Supplier_ID": "SUP001", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 121, "Freight_Cost": 4771.73, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00370", "Order_Date": "2026-09-22", "Promised_Delivery_Date": "2026-09-30", "Actual_Delivery_Date": "2026-09-27", "SKU": "SKU0015", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "Customer": "Retail Partner A", "Qty_Shipped": 155, "Freight_Cost": 3354.42, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00374", "Order_Date": "2026-09-13", "Promised_Delivery_Date": "2026-09-25", "Actual_Delivery_Date": "2026-10-02", "SKU": "SKU0040", "Supplier_ID": "SUP003", "Warehouse_ID": "WH04", "Customer": "Retail Partner A", "Qty_Shipped": 135, "Freight_Cost": 4714.17, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00375", "Order_Date": "2026-09-16", "Promised_Delivery_Date": "2026-09-22", "Actual_Delivery_Date": "2026-09-20", "SKU": "SKU0032", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 204, "Freight_Cost": 1820.01, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00377", "Order_Date": "2026-09-27", "Promised_Delivery_Date": "2026-10-06", "Actual_Delivery_Date": "2026-10-07", "SKU": "SKU0001", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Retail Partner A", "Qty_Shipped": 218, "Freight_Cost": 3795.87, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00378", "Order_Date": "2026-11-03", "Promised_Delivery_Date": "2026-11-07", "Actual_Delivery_Date": "2026-11-05", "SKU": "SKU0005", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Retail Partner B", "Qty_Shipped": 121, "Freight_Cost": 6428.03, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00379", "Order_Date": "2026-10-08", "Promised_Delivery_Date": "2026-10-14", "Actual_Delivery_Date": "2026-10-18", "SKU": "SKU0007", "Supplier_ID": "SUP003", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 97, "Freight_Cost": 5240.14, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00380", "Order_Date": "2026-10-11", "Promised_Delivery_Date": "2026-10-19", "Actual_Delivery_Date": "2026-10-17", "SKU": "SKU0055", "Supplier_ID": "SUP001", "Warehouse_ID": "WH01", "Customer": "Retail Partner B", "Qty_Shipped": 174, "Freight_Cost": 4259.71, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00381", "Order_Date": "2026-10-13", "Promised_Delivery_Date": "2026-10-20", "Actual_Delivery_Date": "2026-10-24", "SKU": "SKU0018", "Supplier_ID": "SUP002", "Warehouse_ID": "WH03", "Customer": "Oem Customer C", "Qty_Shipped": 51, "Freight_Cost": 872.83, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00383", "Order_Date": "2026-12-02", "Promised_Delivery_Date": "2026-12-04", "Actual_Delivery_Date": "2026-12-03", "SKU": "SKU0027", "Supplier_ID": "SUP008", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 51, "Freight_Cost": 4031.9, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00385", "Order_Date": "2026-10-27", "Promised_Delivery_Date": "2026-10-29", "Actual_Delivery_Date": "2026-10-27", "SKU": "SKU0042", "Supplier_ID": "SUP006", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 201, "Freight_Cost": 4872.01, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00389", "Order_Date": "2026-10-01", "Promised_Delivery_Date": "2026-10-08", "Actual_Delivery_Date": "2026-10-08", "SKU": "SKU0033", "Supplier_ID": "SUP004", "Warehouse_ID": "WH05", "Customer": "Distributor D", "Qty_Shipped": 108, "Freight_Cost": 5338.61, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00390", "Order_Date": "2026-09-11", "Promised_Delivery_Date": "2026-09-20", "Actual_Delivery_Date": "2026-09-24", "SKU": "SKU0029", "Supplier_ID": "SUP002", "Warehouse_ID": "WH04", "Customer": "Distributor D", "Qty_Shipped": 85, "Freight_Cost": 903.79, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00391", "Order_Date": "2026-11-03", "Promised_Delivery_Date": "2026-11-15", "Actual_Delivery_Date": "2026-11-12", "SKU": "SKU0026", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Online Channel", "Qty_Shipped": 145, "Freight_Cost": 151.08, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00392", "Order_Date": "2026-09-12", "Promised_Delivery_Date": "2026-09-23", "Actual_Delivery_Date": "2026-09-23", "SKU": "SKU0036", "Supplier_ID": "SUP004", "Warehouse_ID": "WH04", "Customer": "Oem Customer C", "Qty_Shipped": 98, "Freight_Cost": 5390.72, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00393", "Order_Date": "2026-12-14", "Promised_Delivery_Date": "2026-12-19", "Actual_Delivery_Date": "2026-12-23", "SKU": "SKU0036", "Supplier_ID": "SUP008", "Warehouse_ID": "WH03", "Customer": "Distributor D", "Qty_Shipped": 34, "Freight_Cost": 768.73, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00394", "Order_Date": "2026-11-24", "Promised_Delivery_Date": "2026-11-29", "Actual_Delivery_Date": "2026-11-26", "SKU": "SKU0023", "Supplier_ID": "SUP005", "Warehouse_ID": "WH05", "Customer": "Online Channel", "Qty_Shipped": 100, "Freight_Cost": 4608.31, "Status": "Delivered", "On Time Flag": 1}, {"Shipment_ID": "SHP00395", "Order_Date": "2026-09-06", "Promised_Delivery_Date": "2026-09-10", "Actual_Delivery_Date": "2026-09-14", "SKU": "SKU0053", "Supplier_ID": "SUP007", "Warehouse_ID": "WH01", "Customer": "Oem Customer C", "Qty_Shipped": 161, "Freight_Cost": 1394.1, "Status": "Delivered", "On Time Flag": 0}, {"Shipment_ID": "SHP00398", "Order_Date": "2026-11-10", "Promised_Delivery_Date": "2026-11-18", "Actual_Delivery_Date": "2026-11-22", "SKU": "SKU0050", "Supplier_ID": "SUP003", "Warehouse_ID": "WH05", "Customer": "Retail Partner B", "Qty_Shipped": 192, "Freight_Cost": 5326.8, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00399", "Order_Date": "2026-09-14", "Promised_Delivery_Date": "2026-09-22", "Actual_Delivery_Date": "2026-09-23", "SKU": "SKU0057", "Supplier_ID": "SUP007", "Warehouse_ID": "WH04", "Customer": "Online Channel", "Qty_Shipped": 182, "Freight_Cost": 4991.08, "Status": "Delayed", "On Time Flag": "[Type]"}, {"Shipment_ID": "SHP00400", "Order_Date": "2026-10-06", "Promised_Delivery_Date": "2026-10-14", "Actual_Delivery_Date": "2026-10-15", "SKU": "SKU0029", "Supplier_ID": "SUP003", "Warehouse_ID": "WH02", "Customer": "Distributor D", "Qty_Shipped": 159, "Freight_Cost": 4595.09, "Status": "Delivered", "On Time Flag": 0}];
+const RAW_WAREHOUSE = [{"Warehouse_ID": "WH01", "Warehouse_Name": "Mumbai DC", "Region": "West"}, {"Warehouse_ID": "WH02", "Warehouse_Name": "Pune Hub", "Region": "West"}, {"Warehouse_ID": "WH03", "Warehouse_Name": "Chennai DC", "Region": "South"}, {"Warehouse_ID": "WH04", "Warehouse_Name": "Delhi Hub", "Region": "North"}, {"Warehouse_ID": "WH05", "Warehouse_Name": "Bengaluru DC", "Region": "South"}];
+
+// Build Lookup Maps for Relational Joins (Supplier_ID, Warehouse_ID, SKU)
+const supMap = Object.fromEntries(RAW_SUPPLIERS.map(s => [s.Supplier_ID, s]));
+const whMap  = Object.fromEntries(RAW_WAREHOUSE.map(w => [w.Warehouse_ID, w]));
+const invMap = Object.fromEntries(RAW_INVENTORY.map(i => [i.SKU, i]));
+
+// Enrich Inventory Fact Records
+const INVENTORY = RAW_INVENTORY.map(item => {
+  const s = supMap[item.Supplier_ID] || {};
+  const w = whMap[item.Warehouse_ID] || {};
+  const calcValue = item.On_Hand_Qty * item.Unit_Cost;
+  const doh = item.Avg_Daily_Demand > 0 ? item.On_Hand_Qty / item.Avg_Daily_Demand : 0;
+  const statusClean = item.On_Hand_Qty === 0 ? 'Stockout' : (item.On_Hand_Qty <= item.Reorder_Point ? 'Low Stock' : 'Healthy');
+  return {
+    ...item,
+    Supplier_Name: s.Supplier_Name || item.Supplier_ID,
+    Warehouse_Name: w.Warehouse_Name || item.Warehouse_ID,
+    Region: w.Region || 'Unknown',
+    Calc_Value: calcValue,
+    DOH: doh,
+    Reorder_Gap: item.On_Hand_Qty - item.Reorder_Point,
+    Status_Clean: statusClean
+  };
+});
+
+// Enrich Shipments Fact Records
+const SHIPMENTS = RAW_SHIPMENTS.map(sh => {
+  const s = supMap[sh.Supplier_ID] || {};
+  const w = whMap[sh.Warehouse_ID] || {};
+  const i = invMap[sh.SKU] || {};
+  const orderMonth = sh.Order_Date ? sh.Order_Date.slice(0, 7) : 'Unknown';
+  const dOrder = new Date(sh.Order_Date);
+  const dProm  = new Date(sh.Promised_Delivery_Date);
+  const dAct   = sh.Actual_Delivery_Date ? new Date(sh.Actual_Delivery_Date) : null;
+  const leadTime = dAct ? Math.round((dAct - dOrder) / 86400000) : null;
+  // OTD rule: Delivered shipments only where Actual_Delivery_Date <= Promised_Delivery_Date
+  const isDelivered = sh.Status === 'Delivered';
+  const isOnTime = isDelivered && dAct && (dAct <= dProm);
+  return {
+    ...sh,
+    Category: i.Category || 'Unknown',
+    Supplier_Name: s.Supplier_Name || sh.Supplier_ID,
+    Warehouse_Name: w.Warehouse_Name || sh.Warehouse_ID,
+    Region: w.Region || 'Unknown',
+    Order_Month: orderMonth,
+    Lead_Time_Days: leadTime,
+    Is_Delivered: isDelivered,
+    Is_On_Time: isOnTime
+  };
+});
+
+// Populate Slicer Dropdowns
+function initSlicers() {
+  const fillSelect = (id, values) => {
+    const el = document.getElementById(id);
+    [...new Set(values)].sort().forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = v;
+      el.appendChild(opt);
+    });
+  };
+  fillSelect('fWarehouse', RAW_WAREHOUSE.map(w => w.Warehouse_Name));
+  fillSelect('fRegion', RAW_WAREHOUSE.map(w => w.Region));
+  fillSelect('fCategory', RAW_INVENTORY.map(i => i.Category));
+  fillSelect('fSupplier', RAW_SUPPLIERS.map(s => s.Supplier_Name));
+  fillSelect('fStatus', RAW_SHIPMENTS.map(s => s.Status));
+  fillSelect('fMonth', SHIPMENTS.map(s => s.Order_Month));
+}
+
+function resetFilters() {
+  ['fWarehouse', 'fRegion', 'fCategory', 'fSupplier', 'fStatus', 'fMonth'].forEach(id => {
+    document.getElementById(id).value = 'All';
+  });
+  updateDashboard();
+}
+
+const fmtCurrency = v => '₹' + Math.round(v).toLocaleString('en-IN');
+const fmtNum = v => Math.round(v).toLocaleString('en-IN');
+
+let chartCategory, chartWhStock, chartMonthlyShip, chartFreight;
+
+function updateDashboard() {
+  const fWh   = document.getElementById('fWarehouse').value;
+  const fReg  = document.getElementById('fRegion').value;
+  const fCat  = document.getElementById('fCategory').value;
+  const fSup  = document.getElementById('fSupplier').value;
+  const fStat = document.getElementById('fStatus').value;
+  const fMon  = document.getElementById('fMonth').value;
+
+  // Filter Inventory (applies Warehouse, Region, Category, Supplier)
+  const filtInv = INVENTORY.filter(r =>
+    (fWh === 'All' || r.Warehouse_Name === fWh) &&
+    (fReg === 'All' || r.Region === fReg) &&
+    (fCat === 'All' || r.Category === fCat) &&
+    (fSup === 'All' || r.Supplier_Name === fSup)
+  );
+
+  // Filter Shipments (applies all 6 slicers)
+  const filtShp = SHIPMENTS.filter(r =>
+    (fWh === 'All' || r.Warehouse_Name === fWh) &&
+    (fReg === 'All' || r.Region === fReg) &&
+    (fCat === 'All' || r.Category === fCat) &&
+    (fSup === 'All' || r.Supplier_Name === fSup) &&
+    (fStat === 'All' || r.Status === fStat) &&
+    (fMon === 'All' || r.Order_Month === fMon)
+  );
+
+  // 1. Update 8 Executive KPI Cards
+  const totalInvVal = filtInv.reduce((a, b) => a + b.Calc_Value, 0);
+  const uniqueSkus  = new Set(filtInv.map(r => r.SKU)).size;
+  const totalUnits  = filtInv.reduce((a, b) => a + b.On_Hand_Qty, 0);
+  const stockouts   = filtInv.filter(r => r.Status_Clean === 'Stockout').length;
+  const lowStock    = filtInv.filter(r => r.Status_Clean === 'Low Stock').length;
+
+  const totalShips  = filtShp.length;
+  const delivered   = filtShp.filter(r => r.Is_Delivered);
+  const onTimeDel   = delivered.filter(r => r.Is_On_Time).length;
+  const otdPct      = delivered.length > 0 ? (onTimeDel / delivered.length) * 100 : 0;
+  const totalFrt    = filtShp.reduce((a, b) => a + b.Freight_Cost, 0);
+
+  document.getElementById('kpiInvVal').textContent     = fmtCurrency(totalInvVal);
+  document.getElementById('kpiUniqueSkus').textContent = fmtNum(uniqueSkus);
+  document.getElementById('kpiUnitsAvail').textContent = fmtNum(totalUnits);
+  document.getElementById('kpiStockout').textContent   = fmtNum(stockouts);
+  document.getElementById('kpiLowStock').textContent   = fmtNum(lowStock);
+  document.getElementById('kpiShipments').textContent  = fmtNum(totalShips);
+  document.getElementById('kpiOtd').textContent        = otdPct.toFixed(1) + '%';
+  document.getElementById('kpiFreight').textContent    = fmtCurrency(totalFrt);
+
+  // 2A. Chart: Inventory Value by Category
+  const cats = [...new Set(RAW_INVENTORY.map(i => i.Category))].sort();
+  const catVals = cats.map(c => filtInv.filter(r => r.Category === c).reduce((a, b) => a + b.Calc_Value, 0));
+  if (chartCategory) chartCategory.destroy();
+  chartCategory = new Chart(document.getElementById('chartCategory'), {
+    type: 'bar',
+    data: {
+      labels: cats,
+      datasets: [{ label: 'Inventory Value (₹)', data: catVals, backgroundColor: '#0d9488', borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { ticks: { callback: v => '₹' + (v / 1000000).toFixed(1) + 'M' } } }
+    }
+  });
+
+  // 2B. Chart: Stock Status by Warehouse
+  const whNames = RAW_WAREHOUSE.map(w => w.Warehouse_Name);
+  const healthyByWh  = whNames.map(w => filtInv.filter(r => r.Warehouse_Name === w && r.Status_Clean === 'Healthy').length);
+  const lowByWh      = whNames.map(w => filtInv.filter(r => r.Warehouse_Name === w && r.Status_Clean === 'Low Stock').length);
+  const stockoutByWh = whNames.map(w => filtInv.filter(r => r.Warehouse_Name === w && r.Status_Clean === 'Stockout').length);
+  if (chartWhStock) chartWhStock.destroy();
+  chartWhStock = new Chart(document.getElementById('chartWhStock'), {
+    type: 'bar',
+    data: {
+      labels: whNames,
+      datasets: [
+        { label: 'Healthy', data: healthyByWh, backgroundColor: '#16a34a' },
+        { label: 'Low Stock', data: lowByWh, backgroundColor: '#d97706' },
+        { label: 'Stockout', data: stockoutByWh, backgroundColor: '#dc2626' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+    }
+  });
+
+  // 3. Table: Supplier Performance & Ranking
+  const supStats = RAW_SUPPLIERS.map(s => {
+    const rows = filtShp.filter(r => r.Supplier_ID === s.Supplier_ID);
+    const delRows = rows.filter(r => r.Is_Delivered);
+    const onTime = delRows.filter(r => r.Is_On_Time).length;
+    const delayed = rows.filter(r => r.Status === 'Delayed').length;
+    const otd = delRows.length > 0 ? (onTime / delRows.length) * 100 : 0;
+    const validLeads = rows.filter(r => r.Lead_Time_Days !== null);
+    const avgLead = validLeads.length > 0 ? validLeads.reduce((a, b) => a + b.Lead_Time_Days, 0) / validLeads.length : 0;
+    return {
+      name: s.Supplier_Name,
+      shipments: rows.length,
+      delivered: delRows.length,
+      delayed,
+      otd,
+      target: s.Supplier_OTD_Target * 100,
+      avgLead
+    };
+  }).sort((a, b) => b.otd - a.otd);
+
+  document.getElementById('tblSuppliers').innerHTML = supStats.map((s, idx) => {
+    const pillClass = s.otd >= 60 ? 'pill-green' : (s.otd >= 50 ? 'pill-amber' : 'pill-red');
+    return `<tr>
+      <td><strong>${s.name}</strong></td>
+      <td class="num">${s.shipments}</td>
+      <td class="num">${s.delivered}</td>
+      <td class="num">${s.delayed}</td>
+      <td class="ctr"><span class="pill ${pillClass}">${s.otd.toFixed(1)}%</span></td>
+      <td class="num">${s.target.toFixed(0)}%</td>
+      <td class="num">${s.avgLead.toFixed(1)} d</td>
+      <td class="ctr"><strong>#${idx + 1}</strong></td>
+    </tr>`;
+  }).join('');
+
+  // 4A. Chart: Monthly Shipment Trends
+  const months = [...new Set(SHIPMENTS.map(s => s.Order_Month))].sort();
+  const delByMon = months.map(m => filtShp.filter(r => r.Order_Month === m && r.Status === 'Delivered').length);
+  const dlyByMon = months.map(m => filtShp.filter(r => r.Order_Month === m && r.Status === 'Delayed').length);
+  if (chartMonthlyShip) chartMonthlyShip.destroy();
+  chartMonthlyShip = new Chart(document.getElementById('chartMonthlyShip'), {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        { label: 'Delivered', data: delByMon, backgroundColor: '#1e293b' },
+        { label: 'Delayed', data: dlyByMon, backgroundColor: '#dc2626' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+    }
+  });
+
+  // 4B. Chart: Monthly Freight Cost Trends
+  const frtByMon = months.map(m => filtShp.filter(r => r.Order_Month === m).reduce((a, b) => a + b.Freight_Cost, 0));
+  if (chartFreight) chartFreight.destroy();
+  chartFreight = new Chart(document.getElementById('chartFreight'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [{
+        label: 'Freight Cost (₹)',
+        data: frtByMon,
+        borderColor: '#0d9488',
+        backgroundColor: 'rgba(13, 148, 136, 0.14)',
+        borderWidth: 3,
+        pointRadius: 5,
+        fill: true,
+        tension: 0.25
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + (v / 1000).toFixed(0) + 'k' } } }
+    }
+  });
+
+  // 5. Table: Warehouse Performance Comparison
+  let totWhInv = 0, totWhStk = 0, totWhShp = 0, totWhQty = 0, totWhFrt = 0;
+  document.getElementById('tblWarehouses').innerHTML = RAW_WAREHOUSE.map(w => {
+    const wInv = filtInv.filter(r => r.Warehouse_ID === w.Warehouse_ID);
+    const wShp = filtShp.filter(r => r.Warehouse_ID === w.Warehouse_ID);
+    const invVal = wInv.reduce((a, b) => a + b.Calc_Value, 0);
+    const stkQty = wInv.reduce((a, b) => a + b.On_Hand_Qty, 0);
+    const shpCnt = wShp.length;
+    const shpQty = wShp.reduce((a, b) => a + b.Qty_Shipped, 0);
+    const frtVal = wShp.reduce((a, b) => a + b.Freight_Cost, 0);
+    const delCnt = wShp.filter(r => r.Is_Delivered).length;
+    const onTime = wShp.filter(r => r.Is_On_Time).length;
+    const wOtd   = delCnt > 0 ? (onTime / delCnt) * 100 : 0;
+
+    totWhInv += invVal; totWhStk += stkQty; totWhShp += shpCnt; totWhQty += shpQty; totWhFrt += frtVal;
+    const pillClass = wOtd >= 60 ? 'pill-green' : (wOtd >= 50 ? 'pill-amber' : 'pill-red');
+
+    return `<tr>
+      <td><strong>${w.Warehouse_Name}</strong></td>
+      <td>${w.Region}</td>
+      <td class="num">${fmtCurrency(invVal)}</td>
+      <td class="num">${fmtNum(stkQty)}</td>
+      <td class="num">${fmtNum(shpCnt)}</td>
+      <td class="num">${fmtNum(shpQty)}</td>
+      <td class="num">${fmtCurrency(frtVal)}</td>
+      <td class="ctr"><span class="pill ${pillClass}">${wOtd.toFixed(1)}%</span></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tfootWarehouses').innerHTML = `<tr>
+    <td>Network Total</td>
+    <td>3 Regions</td>
+    <td class="num">${fmtCurrency(totWhInv)}</td>
+    <td class="num">${fmtNum(totWhStk)}</td>
+    <td class="num">${fmtNum(totWhShp)}</td>
+    <td class="num">${fmtNum(totWhQty)}</td>
+    <td class="num">${fmtCurrency(totWhFrt)}</td>
+    <td class="ctr">${otdPct.toFixed(1)}%</td>
+  </tr>`;
+
+  // Bottom: Detailed SKU Reorder Alert Table
+  const sortedSkus = [...filtInv].sort((a, b) => a.Reorder_Gap - b.Reorder_Gap || a.DOH - b.DOH);
+  document.getElementById('skuTableCount').textContent = `${sortedSkus.length} SKUs Shown`;
+  document.getElementById('tblSkuAlerts').innerHTML = sortedSkus.map(r => {
+    const pillClass = r.Status_Clean === 'Stockout' ? 'pill-red' : (r.Status_Clean === 'Low Stock' ? 'pill-amber' : 'pill-green');
+    const gapText = (r.Reorder_Gap > 0 ? '+' : '') + r.Reorder_Gap;
+    return `<tr>
+      <td><strong>${r.SKU}</strong></td>
+      <td>${r.Product_Name}</td>
+      <td>${r.Category}</td>
+      <td>${r.Warehouse_Name}</td>
+      <td>${r.Region}</td>
+      <td>${r.Supplier_Name}</td>
+      <td class="num">${fmtNum(r.On_Hand_Qty)}</td>
+      <td class="num">${fmtNum(r.Reorder_Point)}</td>
+      <td class="num" style="color:${r.Reorder_Gap <= 0 ? '#b91c1c' : '#15803d'}; font-weight:700;">${gapText}</td>
+      <td class="num">${r.Avg_Daily_Demand.toFixed(1)}</td>
+      <td class="num">${r.DOH.toFixed(1)} d</td>
+      <td class="num">${fmtCurrency(r.Calc_Value)}</td>
+      <td class="ctr"><span class="pill ${pillClass}">${r.Status_Clean}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+initSlicers();
+updateDashboard();
+</script>
+</body>
+</html>
